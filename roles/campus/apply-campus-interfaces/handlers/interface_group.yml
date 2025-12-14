@@ -1,0 +1,69 @@
+---
+
+# Doesn't work. Haven't figured out how to grab the variables to loop correctly...
+
+### UNPROTECTED
+
+- name: Shut interface
+  cisco.ios.ios_interfaces:
+    config:
+      - name: "{{ item.1 }}"
+        enabled: false
+  listen: bounce
+  loop: "{{ group_unprotected_interface_changed.results|subelements('range') | default([]) }}"
+  when: 
+    - item.0.changed
+
+- name: No-Shut interface
+  cisco.ios.ios_interfaces:
+    config:
+      - name: "{{ item.1 }}"
+        enabled: true
+  listen: bounce
+  loop: "{{ group_unprotected_interface_changed.results|subelements('range') | default([]) }}"
+  when: 
+    - item.0.changed
+
+### PROTECTED
+
+#- name: Shut interface
+#  cisco.ios.ios_interfaces:
+#    config:
+#      - name: "{{ item.1 }}"
+#        enabled: false
+#  listen: bounce
+#  loop: "{{ group_protected_interface_changed.results.item|subelements('range') | default([]) }}"
+#  when: 
+#    - item.changed
+#
+#- name: No-Shut interface
+#  cisco.ios.ios_interfaces:
+#    config:
+#      - name: "{{ item.1 }}"
+#        enabled: true
+#  listen: bounce
+#  loop: "{{ group_protected_interface_changed.results.item|subelements('range') | default([]) }}"
+#  when: 
+#    - item.changed
+#
+#### AP
+#
+#- name: Shut interface
+#  cisco.ios.ios_interfaces:
+#    config:
+#      - name: "{{ item.1 }}"
+#        enabled: false
+#  listen: bounce
+#  loop: "{{ group_ap_interface_changed.results|subelements('range') | default([]) }}"
+#  when: 
+#    - item.changed
+#
+#- name: No-Shut interface
+#  cisco.ios.ios_interfaces:
+#    config:
+#      - name: "{{ item.1 }}"
+#        enabled: true
+#  listen: bounce
+#  loop: "{{ group_ap_interface_changed.results|subelements('range') | default([]) }}"
+#  when: 
+#    - item.changed

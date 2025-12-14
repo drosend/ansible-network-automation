@@ -1,0 +1,19 @@
+---
+
+vpc_domain: "3"
+
+# Set if the switches use a physical peerlink vs virtual
+physical_peerlink: yes
+
+# Number of port-channel, eg: port-channel100
+vpc_peerlink_portchannel: "100"
+
+# Underlay link
+vpc_peer_link: 
+  peer_ip: 192.168.0.1
+  source: 192.168.0.1
+
+# Overlay keepalive
+vpc_peer_keepalive: 
+  peer_ip: 192.168.0.1
+  source: 192.168.0.1

@@ -1,0 +1,18 @@
+---
+- hosts: IOS
+  gather_facts: no
+
+  tasks:
+
+# Writes config if the save tag is appled
+  - include_role:
+      name: campus/save
+
+- hosts: NXOS
+  gather_facts: no
+
+  tasks:
+
+# Writes config if the save tag is appled
+  - include_role:
+      name: datacenter/save

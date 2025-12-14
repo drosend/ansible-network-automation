@@ -1,0 +1,10 @@
+---
+
+- hosts: NXOS
+  tasks:
+    - name: Enable NX-API
+      cisco.nxos.nxos_nxapi:
+        enable_http: yes
+        enable_https: yes
+        ssl_strong_ciphers: yes
+        tlsv1_2: yes

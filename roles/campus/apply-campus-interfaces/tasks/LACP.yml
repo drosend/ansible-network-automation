@@ -1,0 +1,30 @@
+###
+
+# Configures port channel settings for a trunk
+- name: LACP - Apply port_channel trunk interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.value['description'] }}
+    - switchport mode trunk
+    parents:
+    - interface {{ item.key }}
+  loop: "{{ LACP|dict2items }}"
+  when:
+    - item.value['type'] == "trunk"
+  tags:
+    - LACP
+
+# Configures port channel settings for access channels
+- name: LACP - Apply port_channel access interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.value['description'] }}
+    - switcport mode access
+    - switchport access vlan {{ item.value['vlan'] }}
+    parents:
+    - interface {{ item.key }}
+  loop: "{{ LACP|dict2items }}"
+  when:
+    - item.value['type'] == "access"
+  tags:
+    - LACP

@@ -1,0 +1,75 @@
+---
+
+- hosts: localhost
+  gather_facts: yes
+
+  tasks:
+
+  - ansible.builtin.debug:
+      msg: "Setting date variable to {{ hostvars.localhost.ansible_date_time.date }}"
+    tags:
+      - [ never, save ]
+
+- hosts: IOS
+  gather_facts: no
+
+  tasks:
+
+  # There is a weird behavior with some of our switches where they won't respond to SSh until they are pinged first. I think it's a problem with the mac learning on the firewall from their mgmt interface. I tried fixing this with a software update and it made no change unfourtunately. This is a workaround to making sure SSH works on all the modules
+  # Does not run in check mode
+  #- name: Ping device
+  #  local_action: command /usr/bin/ping -c 2 -w 2 {{ ansible_host }}
+  #  tags:
+  #    - always
+
+- hosts: all
+  gather_facts: yes
+
+  tasks:
+
+  - name: Backup IOS
+    include_role: 
+      name: campus/backup-campus
+    when:
+      - "'IOS' in group_names"
+    tags:
+      - [ never, save ]
+
+  - name: Configure campus VLANs
+    include_role:
+      name: campus/apply-campus-vlan
+    tags:
+      - vlan
+
+  - name: Configure general settings for devices
+    include_role:
+      name: campus/apply-campus-common-config
+    tags:
+      - aaa
+      - snmp
+      - user
+      - banner
+      - ntp
+      - qos
+      - lldp
+
+  - name: Configure interface settings for canmpus
+    include_role:
+      name: campus/apply-campus-interfaces
+    tags:
+      - interface_range
+      - interface_group
+      - interface_single
+      - LACP
+
+  - name: Register to Cisco Smart Software Manager
+    include_role:
+      name: campus/applyCSSM
+    tags:
+      - cssm  
+  
+# Writes config if the save tag is appled
+  - include_role:
+      name: campus/save
+    tags:
+      - [ never, save ]

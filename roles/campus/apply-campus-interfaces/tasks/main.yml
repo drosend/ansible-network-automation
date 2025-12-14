@@ -1,0 +1,40 @@
+---
+# tasks file for apply-interfaces
+
+# Configures default range setting for interface ranges
+- name: Set default interface range settings
+  include_tasks: default.yml
+  tags: [ 'never', 'default' ]
+  when:
+    - DEFAULT_INTERFACE is defined
+
+# Configures the RANGE of interfaces, will only run when explicitly stated, will probably overwrite other interfaces already configured
+- name: Configure interface ranges
+  include_tasks: interface_range.yml
+  tags: [ 'never', 'interface_range' ]
+  when:
+    - interface_range is defined
+
+# Configures groups of interfaces which have similar configuration
+- name: Configure interface groups
+  include_tasks: interface_group.yml
+  tags:
+    - interface_group
+  when:
+    - interface_group is defined
+
+# Configures unique single interfaces
+- name: Configure singular interfaces
+  include_tasks: interface_single.yml
+  tags:
+    - interface_single
+  when:
+    - interfaces is defined
+
+# Configures LACP interfaces
+- name: Configure LACP bundles
+  include_tasks: LACP.yml
+  tags:
+    - LACP
+  when:
+    - LACP is defined

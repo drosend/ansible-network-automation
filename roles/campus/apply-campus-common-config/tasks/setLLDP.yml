@@ -1,0 +1,9 @@
+---
+
+- name: Enable LLDP
+  cisco.ios.ios_lldp_global:
+    config:
+      enabled: true
+    state: merged
+  tags:
+    - lldp

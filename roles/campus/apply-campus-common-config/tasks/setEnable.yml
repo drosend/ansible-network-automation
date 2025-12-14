@@ -1,0 +1,23 @@
+---
+
+# Add or update local netadmin user
+- name: Add local netadmin user
+  cisco.ios.ios_user:
+    name: netadmin
+    configured_password: '{{ netadmin_password }}'
+    password_type: secret
+    privilege: 15
+    state: present
+  when:
+    - "'IOS' in group_names"
+  tags:
+    - user
+
+# Set or update enable secret
+- name: Apply new enable password
+  ios_config: 
+    lines: "enable secret {{ enable_password }}"
+  when:
+    - "'IOS' in group_names"
+  tags:
+    - user

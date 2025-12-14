@@ -1,0 +1,25 @@
+---
+
+- hosts: NXOS
+  gather_facts: no
+  tasks:
+
+  - name: Ensure scp-server is enabled
+    cisco.nxos.feature:
+      feature: scp-server
+      state: enabled
+
+  - name: Find all firmware files in /opt/firmware
+    ansible.builtin.find:
+      paths: /opt/firmware
+      file_type: file
+    register: firmware
+
+  - name: Copy each firmware file to the switch
+    cisco.nxos.nxos_file_copy:
+      local_file: "{{ item.path }}"
+      remote_file: "{{ item.path | basename }}"
+    # Takes a while
+    vars:
+      ansible_command_timeout: 1200
+    loop: "{{ firmware.files }}"

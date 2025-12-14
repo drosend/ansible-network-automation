@@ -1,0 +1,30 @@
+
+- name: Set inital tftp settings
+  cisco.ios.ios_config:
+    lines:
+      - ip tftp source-interface {{ mgmt_int }}
+
+- ansible.builtin.debug:
+    msg: Copying firmware from {{ tftp_server }}...
+
+- name: Download image from TFTP server or whatever
+  cisco.ios.ios_command:
+    commands:
+    - command: copy tftp://{{ tftp_server }}/{{ desired_version }} flash:{{ desired_version }}
+      prompt: 'Destination filename [{{ desired_version }}]?'
+      answer: '\r'
+    wait_for: result[0] contains "OK"
+  vars:
+    ansible_command_timeout: 600
+
+- name: Write config before upgrade
+  cisco.ios.ios_command:
+    commands:
+      - copy running-config startup-config
+
+- name: Initiate firmware upgrade
+  cisco.ios.ios_command:
+    commands:
+    - command: 'install add file flash:{{ desired_version }} activate commit prompt-level none'
+      prompt: 'This operation may require a reload of the system. Do you want to proceed? [y/n]' 
+      answer: 'y'

@@ -1,0 +1,20 @@
+---
+
+- hosts: NXOS
+  gather_facts: false
+
+  vars_prompt:
+  - name: warn
+    prompt: "######## WARNING #########
+             This role will replace the config on the device with the running-config.cfg located in the ansible inventory_hostname. Please run the generateDatacenterConfig role first and inspect the patch to config you are pushing the config you intend to. Do you want to proceed? Y/N"
+    private: false
+
+  tasks:
+
+  - name: Replace device config
+    ansible.builtin.include_role:
+      name: datacenter/replaceConfig
+    tags:
+      - offline_var
+    when:
+      -  warn == "Y"

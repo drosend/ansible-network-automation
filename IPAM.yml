@@ -1,0 +1,18 @@
+---
+- hosts: all
+  gather_facts: "no"
+
+  tasks:
+
+    - name: set facts
+      set_fact:
+          abrcity: Temp
+          swcount: 2
+          affiliate: Temp
+          state: Temp
+          city: Temp
+          asn: 4200009300
+          address: "test st"
+
+    - include_role:
+        name: "./roles/campus/ipam"

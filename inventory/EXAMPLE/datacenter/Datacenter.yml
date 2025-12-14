@@ -1,0 +1,80 @@
+all:
+  children:
+    EXAMPLE:
+      hosts:
+        example-rack1-leaf1:
+          ansible_host: example-rack1-leaf1.network.mapcom.local
+        example-rack1-leaf2:
+          ansible_host: example-rack1-leaf2.network.mapcom.local
+        example-rack3-leaf1:
+          ansible_host: example-rack3-leaf1.network.mapcom.local
+        example-rack3-leaf2:
+          ansible_host: example-rack3-leaf2.network.mapcom.local
+        example-spine1:
+          ansible_host: example-spine1.network.mapcom.local
+        example-spine2:
+          ansible_host: example-spine2.network.mapcom.local
+        example-bgw1:
+          ansible_host: example-bgw1.network.mapcom.local
+        example-bgw2:
+          ansible_host: example-bgw2.network.mapcom.local
+        example-wan:
+          ansible_host: example-wan.network.mapcom.local
+    NXOS:
+      hosts:
+        example-rack1-leaf1: {}
+        example-rack1-leaf2: {}
+        example-rack3-leaf1: {}
+        example-rack3-leaf2: {}
+        example-spine1: {}
+        example-spine2: {}
+        example-bgw1: {}
+        example-bgw2: {}
+    IOS:
+      hosts:
+        example-wan: {}
+    Leaf:
+      hosts:
+        example-rack1-leaf1: {}
+        example-rack1-leaf2: {}
+        example-rack3-leaf1: {}
+        example-rack3-leaf2: {}
+    Spine:
+      hosts:
+        example-spine1: {}
+        example-spine2: {}
+    multisite_bgw:
+      hosts:
+        example-bgw1: {}
+        example-bgw2: {}
+    VXLAN:
+      hosts:
+        example-rack1-leaf1: {}
+        example-rack1-leaf2: {}
+        example-rack3-leaf1: {}
+        example-rack3-leaf2: {}
+    VPC:
+      children:
+        example-rack1:
+          hosts:
+            example-rack1-leaf1: {}
+            example-rack1-leaf2: {}
+        example-rack3:
+          hosts:
+            example-rack3-leaf1: {}
+            example-rack3-leaf2: {}
+        example-bgw:
+          hosts:
+            example-bgw1: {}
+            example-bgw2: {}
+    VRF:
+      children:
+        EXAMPLE:
+    9336C:
+      children:
+        Spine:
+    93180YC:
+      children:
+        Leaf:
+        multisite_bgw:
+    ungrouped: {}

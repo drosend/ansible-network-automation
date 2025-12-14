@@ -1,0 +1,1 @@
+This role will run the patch option for config replace and save the commands to be executed into the 'patch.cfg' file in the host_vars directory for the device.

@@ -1,0 +1,11 @@
+---
+
+- name: Copy firmware to devices
+  ansible.builtin.include_tasks: copyFirmware.yml
+  when: "'NXOS' in group_names"
+  tags: copy
+
+- name: Remove old firmware from devices
+  ansible.builtin.include_tasks: cleanupFirmware.yml
+  when: "'NXOS' in group_names"
+  tags: cleanup

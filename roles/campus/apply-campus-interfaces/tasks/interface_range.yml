@@ -1,0 +1,100 @@
+###
+
+# Configures an access interface which would face a normal endpoint
+- name: Range - Apply protected access interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.description }}
+    - switchport mode access
+    - switchport access vlan {{ item.vlan }}
+    - switchport protected
+    - switchport host
+    - switchport port-security violation restrict
+    - switchport port-security maximum 2
+    - spanning-tree portfast
+    - spanning-tree bpduguard enable
+    - service-policy input QOS_IN
+    parents:
+    - interface range {{ item.start }} - {{ item.end }}
+  loop: "{{ interface_range|flatten(levels=1) }}"
+  when:
+    - item.type == "access"
+    - item.unprotected is not defined
+  tags: [ 'never', 'interface_range' ]
+
+# Configures an unprotected access interface, defined by the 'unprotected' value in the interface inventory
+- name: Range - Apply unprotected access interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.description }}
+    - switchport mode access
+    - switchport access vlan {{ item.vlan }}
+    - switchport host
+    - spanning-tree portfast
+    - spanning-tree bpduguard enable
+    - service-policy input QOS_IN
+    parents:
+    - interface range {{ item.start }} - {{ item.end }}
+  loop: "{{ interface_range|flatten(levels=1) }}"
+  when:
+    - item.type == "access"
+    - item.unprotected is defined
+  tags: [ 'never', 'interface_range' ]
+
+# Configures trunk interfaces
+- name: Range -  Apply trunk interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.description }}
+    - switcport mode trunk
+    parents:
+    - interface range {{ item.start }} - {{ item.end }}
+  loop: "{{ interface_range|flatten(levels=1) }}"
+  when:
+    - item.type == "trunk"
+  tags: [ 'never', 'interface_range' ]
+
+# Configured any underlay interfaces for a port channel that are defined, port_channel config is located in a seperate task
+- name: Range -  Apply port_channel underlay
+  cisco.ios.ios_config:
+    lines:
+    - channel-group {{ item.port_channel }} mode active
+    parents:
+    - interface range {{ item.start }} - {{ item.end }}
+  loop: "{{ interface_range|flatten(levels=1) }}"
+  when:
+    - item.port_channel is defined
+  tags: [ 'never', 'interface_range' ]
+
+# Configures a port for an AP
+- name: Range -  Apply AP interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.description }}
+    - switchport mode trunk
+    - switchport trunk native vlan 10
+    - switchport trunk allowed vlan 10,40,50,1000
+    parents:
+    - interface range {{ item.start }} - {{ item.end }}
+  loop: "{{ interface_range|flatten(levels=1) }}"
+  when:
+    - item.type == "ap"
+  tags: [ 'never', 'interface_range' ]
+
+# Configures a management port for the switch itself, since the switch is looped back into itself we want to prevent a lockout by bouncing the port or defaulting it if something is changed.
+# I made this because that exact scenario happened to me :p
+- name: Range - Apply switch management port
+  cisco.ios.ios_config:
+    lines:
+    - description SWITCH_MGMT_PORT
+    - switchport mode access
+    - switchport access vlan 10
+    - spanning-tree portfast
+    - spanning-tree bpduguard enable
+    parents:
+    - interface range {{ item.start }} - {{ item.end }}
+    replace: block
+  loop: "{{ interface_range|flatten(levels=1) }}"
+  when:
+    - item.type == "SWITCH_MGMT_PORT"
+  tags: [ 'never', 'interface_range' ]

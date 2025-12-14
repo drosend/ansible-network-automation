@@ -1,0 +1,1 @@
+Applies remote site config to device based on the varibles in the inventory files with a template config. 

@@ -1,0 +1,10 @@
+---
+
+- name: Write config across devices
+  cisco.ios.ios_command:
+    commands:
+    - write
+  when:
+    - "'IOS' in group_names"
+  tags:
+    - save 

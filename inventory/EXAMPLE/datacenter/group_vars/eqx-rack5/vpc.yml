@@ -1,0 +1,151 @@
+# Anycast VTEP advertised by the switches. It's here because the switche share this value.
+vpc_pip: 192.168.0.1/32
+
+vpc_interfaces:
+  - interface: Ethernet1/1
+    description: EXAMPLE_DESCRIPTION
+    vpc: 1
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/2
+    description: EXAMPLE_DESCRIPTION
+    vpc: 2
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/3
+    description: EXAMPLE_DESCRIPTION
+    vpc: 3
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/4
+    description: EXAMPLE_DESCRIPTION
+    vpc: 4
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/5
+    description: EXAMPLE_DESCRIPTION
+    vpc: 5
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/6
+    description: EXAMPLE_DESCRIPTION
+    vpc: 6
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/7
+    description: EXAMPLE_DESCRIPTION
+    vpc: 7
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/8
+    description: EXAMPLE_DESCRIPTION
+    vpc: 8
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/9
+    description: EXAMPLE_DESCRIPTION
+    vpc: 9
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/10
+    description: EXAMPLE_DESCRIPTION
+    vpc: 10
+    type: access
+    vlan: 2541
+    lacp: yes
+  - interface: Ethernet1/11
+    description: EXAMPLE_DESCRIPTION
+    vpc: 11
+    type: access
+    vlan: 2541
+    lacp: yes
+  - interface: Ethernet1/12
+    description: EXAMPLE_DESCRIPTION
+    vpc: 12
+    type: access
+    vlan: 2541
+    lacp: yes
+  - interface: Ethernet1/13
+    description: EXAMPLE_DESCRIPTION
+    vpc: 13
+    type: access
+    vlan: 2541
+    lacp: yes
+  - interface: Ethernet1/14
+    description: EXAMPLE_DESCRIPTION
+    vpc: 14
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/15
+    description: EXAMPLE_DESCRIPTION
+    vpc: 15
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/16
+    description: EXAMPLE_DESCRIPTION
+    vpc: 16
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/17
+    description: EXAMPLE_DESCRIPTION
+    vpc: 17
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/18
+    description: EXAMPLE_DESCRIPTION
+    vpc: 18
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/19
+    description: EXAMPLE_DESCRIPTION
+    vpc: 19
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/20
+    description: EXAMPLE_DESCRIPTION
+    vpc: 20
+    type: access
+    vlan: 2542
+    lacp: yes
+  - interface: Ethernet1/21
+    description: EXAMPLE_DESCRIPTION
+    vpc: 21
+    type: access
+    vlan: 2541
+    lacp: yes
+  - interface: Ethernet1/22
+    description: EXAMPLE_DESCRIPTION
+    vpc: 22
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/23
+    description: EXAMPLE_DESCRIPTION
+    vpc: 23
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/25
+    description: EXAMPLE_DESCRIPTION
+    vpc: 25
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/27
+    description: EXAMPLE_DESCRIPTION
+    vpc: 27
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/29
+    description: EXAMPLE_DESCRIPTION
+    vpc: 29
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/31
+    description: EXAMPLE_DESCRIPTION
+    vpc: 31
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/46
+    description: EXAMPLE_DESCRIPTION
+    vpc: 46
+    type: trunk
+    lacp: yes
+    native: 1601

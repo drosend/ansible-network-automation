@@ -1,0 +1,36 @@
+---
+
+- hosts: NXOS
+  gather_facts: no
+  vars:
+    password: !vault |
+                  $ANSIBLE_VAULT;1.1;AES256
+                  32396234316234383039636439626465333566333033663030333334323738363439643562653935
+                  3430643339623165303231393638396335353465373538320a623837366466363661646261626464
+                  61303162643765393963386437623333353366623933396531316132646339343930653666613932
+                  3862666264333234660a643061626136303163316339616134343761626264316537363238643261
+                  62663036366231376233343132313130353565383838333865313838383063333865
+
+  tasks:
+
+    - ansible.builtin.set_fact:
+        password: '{{ password | string }}'
+
+    - name: Ensure grpc is enabled
+      cisco.nxos.feature:
+        feature: grpc
+        state: enabled
+
+    - name: Ensure openconfig is enabled
+      cisco.nxos.feature:
+        feature: openconfig
+        state: enabled
+
+# Per NXOS:
+# User Role 'network-operator:' is inappropriate for NXOS Programmability; only 'network-admin'
+    - name: Add monitor user
+      cisco.nxos.nxos_user:
+        name: monitor
+        configured_password: '{{ password }}'
+        role: network-admin
+        state: present

@@ -1,0 +1,57 @@
+---
+
+# This will copy a couple facts from an online device into the device host_vars directory for offline access. Needs device facts
+- name: Gather NXOS facts
+  nxos_facts:
+    gather_subset: interfaces
+  tags:
+    - offline_var
+
+- name: Grab user hashes
+  cisco.nxos.command:
+    commands:
+      - show running-config | section username
+  register: user_hashes
+  tags:
+    - offline_var
+
+- name: Parse user hashes
+  set_fact:
+    gathered_hash: "{{ gathered_hash | default([]) + [{'name': item.split()[1], 'value': item.split()[4], 'role': item.split()[-1]}] }}"
+  with_items: "{{ user_hashes.stdout_lines[0] }}"
+  when: "'password' in item"
+  tags:
+    - offline_var
+
+- name: Grab SNMP hashes
+  cisco.nxos.command:
+    commands:
+      - show running-config | section snmp-server | grep user
+  register: snmp_hashes
+  tags:
+    - offline_var
+
+- name: Parse SNMP hashes
+  set_fact:
+    gathered_snmp: "{{ gathered_snmp | default([]) + [{'name': item.split()[2], 'role': item.split()[3], 'value1': item.split()[6], 'priv': item.split()[8], 'value2': item.split()[9], 'localized': item.split()[-1]}] }}"
+  with_items: "{{ snmp_hashes.stdout_lines }}"
+  tags:
+    - offline_var
+
+- name: Render template with facts into device host_vars directory
+  template:
+    src: roles/datacenter/generateOfflineVariables/templates/NXOS.j2
+    dest: inventory/prod/datacenter/host_vars/{{ inventory_hostname }}/offline.yml
+  when:
+    - "'TESTING' not in inventory_hostname"
+  tags:
+    - offline_var
+
+- name: Render template with facts into device host_vars directory
+  template:
+    src: roles/datacenter/generateOfflineVariables/templates/NXOS.j2
+    dest: inventory/containerlab/host_vars/{{ inventory_hostname }}/offline.yml
+  when:
+    - "'TESTING' in inventory_hostname"
+  tags:
+    - offline_var

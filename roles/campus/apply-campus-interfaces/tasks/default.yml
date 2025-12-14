@@ -1,0 +1,24 @@
+###
+
+# Default interfaces only support user facing protected.
+
+# Configures an access interface which would face a normal endpoint
+- name: DEFAULT - APPLY DEFAULT INTERFACE RANGE CONFIGURATION
+  cisco.ios.ios_config:
+    lines:
+    - description DEFAULT_{{ item.description }}
+    - switchport mode access
+    - switchport access vlan {{ item.vlan }}
+    - switchport protected
+    - switchport port-security violation restrict
+    - switchport port-security maximum 2
+    - spanning-tree portfast
+    - spanning-tree bpduguard enable
+    - service-policy input QOS_IN
+    parents:
+    - interface range {{ item.start }} - {{ item.end }}
+  loop: "{{ DEFAULT_INTERFACE|flatten(levels=1) }}"
+  when:
+    - item.type == "access"
+    - item.unprotected is not defined
+  tags: [ 'never', 'default' ]

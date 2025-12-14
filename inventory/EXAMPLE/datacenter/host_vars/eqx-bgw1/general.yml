@@ -1,0 +1,17 @@
+---
+
+hostname: bgw1
+
+unnumbered_source: loopback0
+
+multisite_id: "300"
+
+eem: |
+  event manager applet DCI_BGP_NEIGHBOR_DOWN
+    event syslog pattern "%BGP-5-ADJCHANGE:.*10.13.0.0 Down.*"
+    action 1 syslog priority critical msg DCI NEIGHBOR DOWN, ISOLATING DEVICE
+    action 2.0 cli conf t
+    action 3.0 cli interface loopback5
+    action 4.0 cli ip ospf cost 150
+    action 5.0 cli end
+    action 10.0 event-default

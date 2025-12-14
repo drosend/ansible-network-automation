@@ -1,0 +1,44 @@
+---
+
+- name: Check current version to avoid deleting
+  set_fact:
+    current_boot: "{{ ansible_net_image | regex_replace('^bootflash:///','') }}"
+  tags: cleanup
+
+- ansible.builtin.debug:
+    msg: "Current is {{ current_boot }}"
+  tags: cleanup
+
+- name: List firmware files
+  cisco.nxos.nxos_command:
+    commands:
+      - "dir bootflash:"
+  register: bootflash_files
+  tags: cleanup
+
+- name: Parse and filter firmware files (files starting with 'nxos.' or 'n9000-epld.')
+  set_fact:
+    old_firmware_files: "{{ bootflash_files.stdout_lines[0] | select('search', '^.*(nxos\\.|n9000).*$') | map('regex_replace', '^.* (.*)$', '\\1') | list }}"
+  tags: cleanup
+
+- ansible.builtin.debug:
+    msg: "{{ old_firmware_files }}"
+  tags: cleanup
+
+- name: Check if current firmware revision is in the old firmware files list
+  ansible.builtin.assert:
+    that: "{{ current_boot not in old_firmware_files }}"
+    fail_msg: "Current boot found in list. Please check regex manually"
+    success_msg: "Boot file not in list. Removing located files"
+  tags: cleanup
+
+- name: Remove old firmware files
+  cisco.nxos.nxos_command:
+    commands:
+      - command: "delete bootflash:{{ item }}"
+        prompt: Do you want to delete
+        answer: y
+  loop: "{{ old_firmware_files }}"
+  when: 
+    - old_firmware_files | length > 0
+  tags: cleanup

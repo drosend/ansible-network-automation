@@ -1,0 +1,32 @@
+---
+
+- name: Ensure there are changes to push
+  cisco.nxos.nxos_command:
+    commands:
+      - config replace bootflash:///replace.cfg show-patch
+  register: patch
+  tags:
+    - diff
+
+- name: Check if "Rollback Patch is Empty" is in the output
+  fail:
+    msg: "No changes to push"
+  when: "'Rollback Patch is Empty' in patch.stdout_lines[0]"
+
+- name: Save to startup-config before applying config
+  cisco.nxos.nxos_config:
+    lines: copy running-config startup-config
+
+- name: Replace config with copied template
+  cisco.nxos.nxos_config:
+    replace_src: bootflash:///replace.cfg
+    replace: config
+  register: result
+  # Takes a while
+  vars:
+    ansible_command_timeout: 300
+
+#doesn't work yet
+#- name: Show result
+#  ansible.builtin.debug:
+#    output: "{{ result.stdout_lines }}"

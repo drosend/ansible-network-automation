@@ -1,0 +1,32 @@
+---
+
+- hosts: localhost
+  gather_facts: yes
+
+  tasks:
+
+  - ansible.builtin.debug:
+      msg: "Setting date variable to {{ hostvars.localhost.ansible_date_time.date }}"
+
+- hosts: all
+  gather_facts: no
+
+  tasks:
+
+    - name: Backup NXOS
+      include_role: 
+        name: datacenter/backup-datacenter
+      when:
+        - "'NXOS' in group_names"
+
+  # There is a weird behavior with some of our switches where they won't respond to SSh until they are pinged first. I think it's a problem with the mac learning on the firewall from their mgmt interface. I tried fixing this with a software update and it made no change unfourtunately. This is a workaround to making sure SSH works on all the modules
+    - name: Ping device
+      local_action: command /usr/bin/ping -c 2 -w 2 {{ ansible_host }}
+      when:
+        - "'IOS' in group_names"
+
+    - name: Backup IOS
+      include_role: 
+        name: campus/backup-campus
+      when:
+        - "'IOS' in group_names"

@@ -1,0 +1,12 @@
+---
+features:
+  - ospf
+  - bgp
+  - pim
+  - grpc
+  - openconfig
+  - lldp
+  - bfd
+  - nv overlay
+
+pim_dr_priority: "200"

@@ -1,0 +1,45 @@
+---
+
+# Adds an ACL that matchs the range of hosts defined in the QOS object in the remote site group
+- name: Create ACL for matching - Range
+  cisco.ios.ios_config:
+    lines:
+    - 10 permit {{ item.value['protocol'] }} any {{ item.value['range'] }} {{ item.value['port'] }}
+    parents:
+    - ip access-list extended {{ item.key }}_ACL
+  with_dict:
+    - "{{ qos.range }}"
+
+# Similar to above but defined the ACL based on single defined hosts rather than a range
+- name: Create ACL for matching - Single
+  cisco.ios.ios_config:
+    lines:
+    - "{{ ansible_loop.index }} permit {{ item.0.protocol }} any host {{ item.1 }} {{ item.0.port }}"
+    parents:
+    - ip access-list extended {{ item.0.name }}_ACL
+  loop: "{{ qos.single|subelements('hosts') }}"
+  loop_control:
+    extended: true
+
+# Creates the class map which links the ACL to a QOS policy
+- name: Create class mapping
+  cisco.ios.ios_config:
+    lines:
+    - match access-group name {{ item.key }}_ACL
+    parents: 
+    - class-map match-any {{ item.key }}_MAP
+  with_dict:
+    - "{{ qos.range }}"
+    - "{{ qos.single }}"
+
+# Adds the class map into the greater QOS policy and sets the DSCP
+- name: Create QoS policy
+  cisco.ios.ios_config:
+    lines:
+    - set dscp {{ item.value['dscp'] }}
+    parents: 
+    - policy-map QOS_IN
+    - class {{ item.key }}_MAP
+  with_dict:
+    - "{{ qos.range }}"
+    - "{{ qos.single }}"

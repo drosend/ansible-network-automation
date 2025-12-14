@@ -1,0 +1,6 @@
+{% for list in acl %}
+ip access-list {{ list.type }} {{ list.name }}
+{% for rule in list.rules  %}
+ {{ rule.action }} {{ rule.ip }}
+{% endfor %}
+{% endfor %}

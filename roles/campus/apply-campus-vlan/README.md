@@ -1,0 +1,1 @@
+Simple role that applies the VLAN config defined in each site to the devices.

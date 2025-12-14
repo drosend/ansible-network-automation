@@ -1,0 +1,65 @@
+---
+
+- name: Shut interface
+  cisco.ios.ios_interfaces:
+    config:
+      - name: "{{ item.item.key }}"
+        enabled: false
+  listen: bounce
+  loop: "{{ single_unprotected_interface_changed.results | default([]) }}"
+  when: 
+    - item.changed
+
+- name: No-Shut interface
+  cisco.ios.ios_interfaces:
+    config:
+      - name: "{{ item.item.key }}"
+        enabled: true
+  listen: bounce
+  loop: "{{ single_unprotected_interface_changed.results | default([]) }}"
+  when: 
+    - item.changed
+
+###
+
+- name: Shut interface
+  cisco.ios.ios_interfaces:
+    config:
+      - name: "{{ item.item.key }}"
+        enabled: false
+  listen: bounce
+  loop: "{{ single_protected_interface_changed.results | default([]) }}"
+  when: 
+    - item.changed
+
+- name: No-Shut interface
+  cisco.ios.ios_interfaces:
+    config:
+      - name: "{{ item.item.key }}"
+        enabled: true
+  listen: bounce
+  loop: "{{ single_protected_interface_changed.results | default([]) }}"
+  when: 
+    - item.changed
+
+###
+
+- name: Shut interface
+  cisco.ios.ios_interfaces:
+    config:
+      - name: "{{ item.item.key }}"
+        enabled: false
+  listen: bounce
+  loop: "{{ single_ap_interface_changed.results | default([]) }}"
+  when: 
+    - item.changed
+
+- name: No-Shut interface
+  cisco.ios.ios_interfaces:
+    config:
+      - name: "{{ item.item.key }}"
+        enabled: true
+  listen: bounce
+  loop: "{{ single_ap_interface_changed.results | default([]) }}"
+  when: 
+    - item.changed

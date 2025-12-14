@@ -1,0 +1,51 @@
+---
+
+# DNS, Hostname
+- name: System options
+  include_tasks: setName.yml
+  tags:
+    - system
+
+# Adds current monitoring hosts
+- name: SNMP settings
+  include_tasks: setSNMP.yml
+  tags:
+    - snmp
+
+# Banner for when you login to the device
+- name: Login and MOTD banner
+  include_tasks: setBanner.yml
+  tags:
+    - banner
+
+# User RADIUS access
+- name: AAA login config
+  include_tasks: setAAA.yml
+  tags:
+    - aaa
+
+# Sets the local admin password and enable secret
+- name: Enable and user config
+  include_tasks: setEnable.yml
+  tags:
+    - user
+
+# Sets NTP servers
+- name: Config NTP servers
+  include_tasks: setNTP.yml
+  tags:
+    - ntp
+
+# Enable LLDP
+- name: Enable LLDP
+  include_tasks: setLLDP.yml
+  tags:
+    - lldp
+
+# Creates QOS map that is applied to the access interfaces
+- name: Set QOS settings
+  include_tasks: setQOS.yml
+  tags:
+    - qos
+  when:
+    - "'IOS' in group_names"

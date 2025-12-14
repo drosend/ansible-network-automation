@@ -1,0 +1,39 @@
+---
+
+- hosts: localhost
+  gather_facts: yes
+
+  tasks:
+
+  - ansible.builtin.debug:
+      msg: "Setting date variable to {{ hostvars.localhost.ansible_date_time.date }}"
+    tags:
+      - [ never, save ]
+
+- hosts: IOS
+  gather_facts: yes
+
+  tasks:
+
+  # Borrow campus task c:
+  - name: Backup IOS
+    include_role: 
+      name: campus/backup-campus
+    when:
+      - "'IOS' in group_names"
+    tags:
+      - [ never, save ]
+
+  - name: Configure WAN Interfaces & VLANs
+    include_role:
+      name: datacenter/apply-wan-config
+    tags:
+      - vlan_wan
+      - interface_wan
+      - LACP_wan
+  
+# Writes config if the save tag is appled
+  - include_role:
+      name: campus/save
+    tags:
+      - [ never, save ]

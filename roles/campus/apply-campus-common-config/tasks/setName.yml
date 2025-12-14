@@ -1,0 +1,12 @@
+---
+
+# Configure local device hostname and set DNS servers
+- name: Set hostname and DNS servers
+  cisco.ios.ios_system:
+    hostname: "{{ hostname }}"
+    domain_name: network.mapcom.local
+    name_servers: "{{ item }}"
+  loop: 
+    - "{{ dns.pool }}"
+  when:
+    - "'IOS' in group_names"

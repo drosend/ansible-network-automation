@@ -1,0 +1,75 @@
+---
+
+city: city
+state: Virginia
+affiliate: colocation
+
+local_asn: "65000"
+vrf_lite_asn: "65000"
+
+oob_net: 192.168.0.1/24
+
+pim_rp:
+  - 192.168.0.1
+  - 192.168.0.1
+
+rp_anycast: 192.168.0.1
+
+VRF_LOCAL:
+# Local DMZ used for inbound traffic and outbound site local
+  - name: DC2_DMZ     
+    vni: 2015
+    external: yes
+    l3vni_vlan: 2015
+    vrf_lite_vlan: 2019
+    l2_vlans:
+      - name: DC2_DMZ_SBC       
+        vlan_id: 15            
+        vni: 15             
+        subnet: 192.168.0.1/24  
+        mcast_group: 239.0.0.15
+        site_local: yes    
+      - name: DC2_DMZ_SBC_BBD
+        vlan_id: 16
+        vni: 16
+        subnet: 192.168.0.1/29
+        mcast_group: 239.0.0.15   
+        site_local: yes                
+      - name: DC2_DMZ_PUBLIC
+        vlan_id: 20
+        vni: 20
+        subnet: 192.168.0.1/24
+        mcast_group: 239.0.0.20
+        site_local: yes
+# Kube VRF pinned to DC2
+  - name: DC2_KUBE     
+    vni: 2025
+    external: yes
+    l3vni_vlan: 2025
+    vrf_lite_vlan: 2029
+    supernet: 192.168.0.1/16
+    l2_vlans:
+      - name: DC2_KUBE_VLAN_1       
+        vlan_id: 30            
+        vni: 30             
+        subnet: 192.168.0.1/23  
+        mcast_group: 239.1.182.10
+        site_local: yes
+      - name: DC2_KUBE_VLAN_2       
+        vlan_id: 31            
+        vni: 31             
+        subnet: 192.168.0.1/23  
+        mcast_group: 239.1.182.10
+        site_local: yes
+      - name: DC2_KUBE_VLAN_3       
+        vlan_id: 32            
+        vni: 32             
+        subnet: 192.168.0.1/23  
+        mcast_group: 239.1.182.10 
+        site_local: yes
+      - name: DC2_KUBE_VLAN_4       
+        vlan_id: 33            
+        vni: 33             
+        subnet: 192.168.0.1/23  
+        mcast_group: 239.1.182.10   
+        site_local: yes

@@ -1,0 +1,32 @@
+---
+
+# Create the ACL for whitelisting the monitoring device
+- name: Add SNMP ACL for IOS hosts
+  ios_config:
+    lines:
+      - "{{ ansible_loop.index }} permit {{ item.ip }}"
+    parents:
+      - ip access-list standard SNMP
+  loop: "{{ snmp.communities }}"
+  loop_control:
+    extended: true
+  when:
+    - "'IOS' in group_names"
+
+# Set the SNMP community used by the monitoring device to reach the switch
+- name: Set SNMP community
+  ios_config:
+    lines:
+      - snmp-server community {{ item.community }} RO SNMP
+  loop: "{{ snmp.communities }}"
+  when:
+    - "'IOS' in group_names"
+
+# Set location and contact for the device
+- name: Set SNMP Location and Contact
+  ios_config:
+    lines:
+      - "snmp-server contact {{ snmp.contact }}"
+      - "snmp-server location {{ city }}, {{ state }}"
+  when:
+    - "'IOS' in group_names"

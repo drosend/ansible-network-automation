@@ -1,0 +1,43 @@
+---
+
+- hosts: localhost
+  gather_facts: yes
+
+  tasks:
+
+  - ansible.builtin.debug:
+      msg: "Setting date variable to {{ hostvars.localhost.ansible_date_time.date }}"
+    tags:
+      - offline_var
+      - template
+
+- hosts: NXOS
+  gather_facts: false
+
+  tasks:
+
+  - name: Create variables if missing
+    ansible.builtin.include_role:
+      name: datacenter/generateOfflineVariables
+    tags:
+      - offline_var
+
+  - name: Note
+    ansible.builtin.debug:
+      msg: "If the previous task updates any variables in the offline.yml you will most likely need to re-run the playbook to ensure the changes are reflected in the rendered template, as the inventory is only loaded when the playbook launches."
+    tags:
+      - offline_var
+
+  - name: Render template
+    ansible.builtin.include_role:
+      name: datacenter/generateTemplate
+    tags:
+      - template
+
+  - name: Check commands that will be executed on device
+    ansible.builtin.include_role:
+      name: datacenter/checkDrift
+    tags:
+      - diff
+
+   

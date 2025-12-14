@@ -1,0 +1,29 @@
+---
+
+# Key needs to match the VRF name found in the VRF group_vars file
+
+vrf_subinterfaces:
+  DCI:
+    net: 10.3.255.1/29
+  DC2_DMZ:
+    net: 10.3.255.9/29
+  CM:
+    net: 10.3.255.17/29
+  WIN_APP:
+    net: 10.3.255.25/29
+  PRIVATE:
+    net: 10.3.255.33/29
+  PUBLIC:
+    net: 10.3.255.41/29
+  DEVNET:
+    net: 10.3.255.49/29
+  DATABASE:
+    net: 10.3.255.57/29
+  MGMT:
+    net: 10.3.255.65/29
+  NAS:
+    net: 10.3.255.73/29
+  DC2_KUBE:
+    net: 10.3.255.89/29
+  DEVNET_KUBE:
+    net: 10.3.255.97/29

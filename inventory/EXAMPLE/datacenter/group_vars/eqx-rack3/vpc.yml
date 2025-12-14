@@ -1,0 +1,14 @@
+# Anycast VTEP advertised by the switches. It's here because the switches share this value.
+vpc_pip: 192.168.0.1/32
+
+vpc_interfaces:
+  - interface: Ethernet1/53
+    description: FABRIC -> FW1
+    vpc: 53
+    type: trunk
+    lacp: yes
+  - interface: Ethernet1/54
+    description: FABRIC -> FW2
+    vpc: 54
+    type: trunk
+    lacp: yes

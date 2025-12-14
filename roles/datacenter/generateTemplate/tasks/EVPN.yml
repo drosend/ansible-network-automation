@@ -1,0 +1,178 @@
+---
+# tasks file for generateTemplate
+
+# Not every switch has server interfaces, or vpc interfaces. This will make sure the object at least exists in an empty state.
+- name: Ensure variables are defined 
+  set_fact:
+    vpc_interfaces: "{{ vpc_interfaces | default([]) }}"
+    server_interfaces: "{{ server_interfaces | default([]) }}"
+    fabric_interfaces: "{{ fabric_interfaces | default([]) }}"
+  tags:
+    - template   
+
+# I want to iterate over all the interfaces in one place so I'm going to combine the lists
+- name: Combine all interfaces into one list
+  set_fact:
+    combined_interfaces: "{{ vpc_interfaces + server_interfaces + fabric_interfaces }}"
+  tags:
+    - template   
+
+# Each model of device has a default interface list which gets merged with actually configured interfaces
+- name: Merge with default interface list
+  set_fact:
+    merged_interfaces: "{{ [combined_interfaces, default_interfaces] |  community.general.lists_mergeby('interface',recursive=true) }}"
+  tags:
+    - template   
+
+# Sort them to make template easier, uses custom jinja sort filter.
+- name: Sort merged interfaces by interface name
+  set_fact:
+    sorted_interfaces: "{{ merged_interfaces | natural_sort(attribute='interface') }}"
+  tags:
+    - template   
+
+# Combine VRF and VRF_LOCAL into one list
+- name: Combine VRF and VRF_LOCAL
+  set_fact:
+    combined_vrf: "{{ VRF + VRF_LOCAL }}"
+  when:
+    - RACK_VRF is not defined
+  tags:
+    - template  
+
+# Include RACK_VRF if defined
+- name: Combine VRF and VRF_LOCAL
+  set_fact:
+    combined_vrf: "{{ [VRF,VRF_LOCAL,RACK_VRF] | community.general.lists_mergeby('name',recursive=true)}}"
+  when:
+    - RACK_VRF is defined
+  tags:
+    - template    
+
+# Sort COMBINED_VRF by vrf.name in alphabetical order
+- name: Sort COMBINED_VRF by name
+  set_fact:
+    sorted_combined_vrf: "{{ combined_vrf | sort(attribute='name') }}"
+  tags:
+    - template   
+
+# Because of how this data is structured, I need to combine all of the potential VLANs into one list.
+# VLANs are defined in the following places:
+# VRF.l3vni_vlan
+# VRF.vrf_lite_vlan
+# VRF.l2vlans.vlan_id
+# VRF_LOCAL.l3vni_vlan
+# VRF_LOCAL.vrf_lite_vlan
+# VRF_LOCAL.l2vlans.vlan_id
+# L2ONLY.l2vlans.vlan_id
+# Since I combined VRF and VRF_LOCAL, I use that variable to add the VLANs to the list. I use L2ONLY at the end.
+# I also needed to remap some of the variables to make it easier to work with
+
+# Create a new data structure for VLANs
+- name: Create vlan_only data structure
+  set_fact:
+    vlan_only: "{{ [] }}"
+  tags:
+    - template   
+
+# Adds a L3VNI item that looks like this:
+# {'name': 'CM_L3VNI', 'vlan_id': 1254, 'vni': 254, 'l3vni': true}
+- name: Add L3VNI vlan to vlan_only
+  set_fact:
+    vlan_only: "{{ vlan_only + [{'name': item.name + '_L3VNI', 'vlan_id': item.l3vni_vlan, 'vni': item.vni, 'l3vni': true}] | map('combine', {'vrf': item.name}) | list }}"
+  with_items: "{{ sorted_combined_vrf }}"
+  when: item.l3vni_vlan is defined
+  tags:
+    - template   
+
+# Adds VRF Lite item that looks like this:
+# {'name': 'CM_EXTERNAL', 'vlan_id': 1259, 'vni': 1259, 'vrf_lite': true}
+- name: Add VRF Lite VLANs to vlan_only
+  set_fact:
+    vlan_only: "{{ vlan_only + [{'name': item.name + '_EXTERNAL', 'vlan_id': item.vrf_lite_vlan, 'vni': item.vrf_lite_vlan, 'vrf_lite': true}] | map('combine', {'vrf': item.name}) | list }}"
+  with_items: "{{ sorted_combined_vrf }}"
+  when: 
+    - item.vrf_lite_vlan is defined
+    - "'multisite_bgw' in group_names"
+  tags:
+    - template   
+
+# Adds L2 VLANs to vlan_only
+# adds VRF name into structure
+- name: Add L2 VLANs to vlan_only
+  set_fact:
+    vlan_only: "{{ vlan_only + item.l2_vlans | map('combine', {'vrf': item.name}) | list }}"
+  with_items: "{{ sorted_combined_vrf }}"
+  when: 
+    - item.l2_vlans is defined
+    - item.l2_vlans | type_debug == 'list'
+    - item.l2_vlans | length > 0
+  tags:
+    - template   
+
+# Adds any vlans located in the L2ONLY variable
+# Same structure as in the l2_vlans list
+- name: Add L2 ONLY VLANs to vlan_only
+  set_fact:
+    vlan_only: "{{ vlan_only + item.l2_vlans }}"
+  with_items: "{{ L2ONLY }}"
+  when: 
+    - item.l2_vlans is defined
+    - item.l2_vlans | type_debug == 'list'
+    - item.l2_vlans | length > 0
+  tags:
+    - template   
+
+# Sort the vlan_only list by vlan_id to make life easy
+- name: Sort vlan_only by vlan_id
+  set_fact:
+    sorted_vlans: "{{ vlan_only | sort(attribute='vlan_id') }}"
+  tags:
+    - template   
+
+# Create another object sorted by VNI instead
+- name: Sort vlan_only by VNI
+  set_fact:
+    sorted_vlans_by_vni: "{{ sorted_vlans | sort(attribute='vni') }}"
+  tags:
+    - template   
+
+# Puts it all together
+- name: Render template for network device config
+  ansible.builtin.template:
+    src: roles/datacenter/generateTemplate/templates/EVPN_template.j2
+    dest: inventory/prod/datacenter/host_vars/{{ inventory_hostname }}/config/running-config.cfg
+  when:
+    - "'TESTING' not in inventory_hostname"
+  tags:
+    - template
+
+# Puts it all together
+- name: Render template for network device config - clab
+  ansible.builtin.template:
+    src: roles/datacenter/generateTemplate/templates/EVPN_template.j2
+    dest: inventory/containerlab/host_vars/{{ inventory_hostname }}/config/running-config.cfg
+  when:
+    - "'TESTING' in inventory_hostname"
+  tags:
+    - template
+
+# Create documentation for device
+- name: Render template for network device documentation
+  ansible.builtin.template:
+    src: roles/datacenter/generateTemplate/templates/Documentation.j2
+    dest: inventory/prod/datacenter/host_vars/{{ inventory_hostname }}/README.md
+  when:
+    - "'TESTING' not in inventory_hostname"
+  tags:
+    - template
+
+# Create documentation for device
+- name: Render template for network device documentation - clab
+  ansible.builtin.template:
+    src: roles/datacenter/generateTemplate/templates/Documentation.j2
+    dest: inventory/containerlab/host_vars/{{ inventory_hostname }}/README.md
+  when:
+    - "'TESTING' in inventory_hostname"
+  tags:
+    - template

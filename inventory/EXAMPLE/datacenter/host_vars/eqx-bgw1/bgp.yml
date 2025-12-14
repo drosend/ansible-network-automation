@@ -1,0 +1,17 @@
+---
+
+bgp_routerid: "192.168.0.1"
+
+bgp_update_source: loopback2
+
+bgp_neighbors:
+  qts-bgw1:
+    ip: 192.168.0.1
+    asn: 65001
+    type: fabric-external
+  eqx-spine1:
+    ip: 192.168.0.1
+    asn: 65003
+  eqx-spine2:
+    ip: 192.168.0.1
+    asn: 65003

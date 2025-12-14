@@ -1,0 +1,19 @@
+---
+
+- hosts: NXOS
+  gather_facts: no
+  
+  tasks:
+
+    # Requires ansible vault decode
+    - name: Add local users
+      cisco.nxos.nxos_user:
+        name: '{{ item.name }}'
+        configured_password: '{{ item.password }}'
+        role: '{{ item.role }}'
+        state: present
+      loop: "{{ local_user }}"
+
+    - name: Note
+      ansible.builtin.debug:
+        msg: "Updaing local users will change the hash in the running config. Make sure you re-generate the offline.yml for each devivce in order to keep the hash in sync."

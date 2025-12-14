@@ -1,0 +1,59 @@
+---
+
+fabric_interfaces:
+
+  # Loopback interfaces for EVPN
+  - interface: loopback0
+    description: EXAMPLE_DESCRIPTION
+    ip: 192.168.0.1/32
+    type: fabric_loopback
+    bfd_source: yes
+    unnumbered_source: yes
+  - interface: loopback2
+    description: EXAMPLE_DESCRIPTION
+    ip: 192.168.0.1/32
+    type: fabric_loopback
+  - interface: loopback3
+    description: EXAMPLE_DESCRIPTION
+    ip: 192.168.0.1/32
+    type: fabric_loopback
+
+  # Physical uplink to rest of network devices
+  - interface: Ethernet1/1
+    description: EXAMPLE_DESCRIPTION
+    type: fabric_uplink
+    unnumbered: yes
+  - interface: Ethernet1/2
+    description: EXAMPLE_DESCRIPTION
+    type: fabric_uplink
+    unnumbered: yes
+  - interface: Ethernet1/3
+    description: EXAMPLE_DESCRIPTION
+    type: fabric_uplink
+    unnumbered: yes
+  - interface: Ethernet1/4
+    description: EXAMPLE_DESCRIPTION
+    type: fabric_uplink
+    unnumbered: yes
+  - interface: Ethernet1/5
+    description: EXAMPLE_DESCRIPTION
+    type: fabric_uplink
+    unnumbered: yes
+  - interface: Ethernet1/6
+    description: EXAMPLE_DESCRIPTION
+    type: fabric_uplink
+    unnumbered: yes
+  - interface: Ethernet1/35
+    description: EXAMPLE_DESCRIPTION
+    type: fabric_uplink
+    unnumbered: yes
+  - interface: Ethernet1/36
+    description: EXAMPLE_DESCRIPTION
+    type: fabric_uplink
+    unnumbered: yes
+
+  # MGMT Interface
+  - interface: mgmt0
+    description: EXAMPLE_DESCRIPTION
+    type: mgmt
+    ip: 192.168.0.1/24

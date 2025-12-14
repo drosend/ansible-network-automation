@@ -1,0 +1,36 @@
+---
+# tasks file for generateTemplate
+
+# Each model of device has a default interface list which gets merged with actually configured interfaces
+- name: Merge default interface list
+  set_fact:
+    merged_interfaces: "{{ [default_interfaces, interfaces] |  community.general.lists_mergeby('interface',recursive=true) }}"
+  tags:
+    - template   
+
+# Sort them to make template easier, uses custom jinja sort filter.
+- name: Sort merged interfaces by interface name
+  set_fact:
+    sorted_interfaces: "{{ merged_interfaces | natural_sort(attribute='interface') }}"
+  tags:
+    - template   
+
+# Puts it all together
+- name: Render template for network device config
+  ansible.builtin.template:
+    src: roles/datacenter/generateTemplate/templates/MGMT_template.j2
+    dest: inventory/prod/datacenter/host_vars/{{ inventory_hostname }}/config/running-config.cfg
+  when:
+    - "'TESTING' not in inventory_hostname"
+  tags:
+    - template
+
+# Create documentation for device
+- name: Render template for network device documentation
+  ansible.builtin.template:
+    src: roles/datacenter/generateTemplate/templates/Documentation.j2
+    dest: inventory/prod/datacenter/host_vars/{{ inventory_hostname }}/README.md
+  when:
+    - "'TESTING' not in inventory_hostname"
+  tags:
+    - template

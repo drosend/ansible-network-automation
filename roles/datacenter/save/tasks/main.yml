@@ -1,0 +1,9 @@
+--- 
+
+- name: Write config across devices
+  cisco.nxos.nxos_config:
+    lines: copy running-config startup-config
+  when:
+    - "'NXOS' in group_names"
+  tags:
+    - save

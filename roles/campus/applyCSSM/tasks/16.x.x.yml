@@ -1,0 +1,48 @@
+- name: Set license smart transport callhome
+  cisco.ios.ios_config:
+    lines:
+      - ip name-server 10.180.15.107
+      - ip name-server vrf "{{ mgmt_vrf }}" 10.180.15.107
+      - ip domain lookup source-interface GigabitEthernet0/0
+      - ip domain name mapcom.local
+      - ip host tools.cisco.com 72.163.4.38
+      - license smart transport callhome
+      - ip http client source-interface GigabitEthernet0/0
+    match: line
+- name: Configure call home services for Direct cloud access
+  block:
+    - name: Configure inital call-home
+      cisco.ios.ios_config:
+        lines:
+          - no http secure server-identity-check
+          - contact-email-addr pnguyen@mapcommunications.com
+        parents:
+          - call-home
+        match: line
+    - name: Configure call home profile
+      cisco.ios.ios_config:
+        lines:
+          - destination transport-method http
+          - destination address http https://tools.cisco.com/its/service/oddce/services/DDCEService
+          - active
+          - no destination transport-method email
+        parents:
+          - call-home
+          - profile CiscoTAC-1
+        match: line
+    - name: Enable call home feature
+      cisco.ios.ios_config:
+        lines:
+          - service call-home
+        match: line
+
+- name: Configuring license level
+  cisco.ios.ios_config:
+    lines:
+      - license boot level network-essentials
+    match: line
+
+- name: Register device (Gibraltar)
+  cisco.ios.ios_command:
+    commands:
+      - license smart register idtoken "{{ reg_token }}"

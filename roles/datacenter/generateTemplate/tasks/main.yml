@@ -1,0 +1,14 @@
+
+- name: Set variables for EVPN devices
+  include_tasks: EVPN.yml
+  when:
+    - "'mgmt' not in inventory_hostname"
+  tags: 
+    - template
+
+- name: Set variables for MGMT devices
+  include_tasks: MGMT.yml
+  when:
+    - "'mgmt' in inventory_hostname"
+  tags: 
+    - template

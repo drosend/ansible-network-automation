@@ -1,0 +1,13 @@
+--- 
+
+- hosts: NXOS
+  gather_facts: no
+
+  tasks:
+
+    # Falls back to the startup config
+    - name: Rollback device to startup config
+      cisco.nxos.nxos_command:
+        commands: "copy startup-config running-config"
+      tags:
+        - rollback

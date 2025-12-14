@@ -1,0 +1,27 @@
+---
+# These variables are pulled from the device and saved here for use.
+
+current_sw_ver: {{ ansible_net_version }}
+serial_number: {{ ansible_net_serialnum }}
+boot_variable: {{ ansible_net_image }}
+model: {{ ansible_net_platform }}
+mgmt_ip: {{ ansible_net_interfaces.mgmt0.ipv4.address }}/{{ ansible_net_interfaces.mgmt0.ipv4.masklen }}
+
+# This is the salted hash of users from the device. We need this because every salt is different per device and we cannot control this.
+hash:
+{% for hash in gathered_hash %}
+  - name: {{ hash.name }}
+    value: '{{ hash.value }}'
+    role: {{ hash.role }}
+{% endfor %}
+
+# Same as above. For some reason NXOS requires the admin user for SNMP in order to apply config. "User config file does not contain mandatory [snmp-server user admin ] command."
+snmp_hash:
+{% for snmp in gathered_snmp %}
+  - name: {{ snmp.name }}
+    role: {{ snmp.role }}
+    value1: '{{ snmp.value1 }}'
+    value2: '{{ snmp.value2 }}'
+    priv: {{ snmp.priv }}
+    localized: {{ snmp.localized }}
+{% endfor %}

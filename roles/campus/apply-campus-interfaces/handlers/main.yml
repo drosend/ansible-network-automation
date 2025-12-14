@@ -1,0 +1,8 @@
+---
+
+- name: Import handlers - Single
+  ansible.builtin.include_tasks: interface_single.yml
+
+#- name: Import handlers - Group
+#  include: interface_group.yml
+

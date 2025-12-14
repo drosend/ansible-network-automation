@@ -1,0 +1,15 @@
+---
+# tasks file for update-firmware
+
+- name: Cleanup filesystem
+  include: remove.yml
+  when:
+    - ansible_net_filesystems_info['flash:']['spacefree_kb'] > firmware_image_size
+
+- name: Define TFTP server
+  ansible.builtin.set_fact: tftp_server="10.200.0.93"
+
+- name: Update IOS version
+  include: install.yml
+  when:
+    - ansible_net_version != desired_version

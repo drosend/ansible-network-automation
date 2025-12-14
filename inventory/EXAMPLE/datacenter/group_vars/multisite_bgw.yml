@@ -1,0 +1,20 @@
+# This order matters due to the way the config will get rendered. Make it match what will appear in the running-config.
+
+features:
+  - ospf
+  - bgp
+  - pim
+  - grpc
+  - openconfig
+  - lldp
+  - interface-vlan
+  - vn-segment-vlan-based
+  - lacp
+  - vpc
+  - bfd
+  - sla sender
+  - sla responder
+  - nv overlay
+  - ngoam
+
+pim_dr_priority: "100"

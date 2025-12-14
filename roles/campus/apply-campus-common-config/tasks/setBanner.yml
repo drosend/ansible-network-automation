@@ -1,0 +1,40 @@
+---
+
+# Set the login banner that appears for ssh
+- name: Configure the login banner - IOS
+  cisco.ios.ios_banner:
+    banner: login
+    text: |
+      *********************************************************
+      Authorized access only!
+      Disconnect IMMEDIATELY if you are not an authorized user!
+      *********************************************************
+    state: present
+  when:
+    - "'IOS' in group_names"
+  tags:
+    - banner
+
+# Create serial number for stacked switches by enumerating the serial and making a fact of it
+- name: Set Serial for stacked switches - IOS, Stack
+  set_fact:
+    serial_num: "{{ ansible_net_stacked_serialnums | join(', ') }}"
+  when:
+    - "'IOS' in group_names"
+    - "'Stack' in group_names"
+  tags:
+    - banner
+
+# Set the MOTD banner on login
+- name: Configure motd banner - IOS
+  cisco.ios.ios_banner:
+    banner: motd
+    text: |
+      *****************************************************************************
+      {{ affiliate }} | {{ city }}, {{ state }}
+      Cisco {{ ansible_net_model }}  | SN: {{ serial_num }}
+      *****************************************************************************
+  when:
+    - "'IOS' in group_names"
+  tags:
+    - banner

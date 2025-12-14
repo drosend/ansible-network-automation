@@ -1,0 +1,1 @@
+This role applies the running config found in the device host_vars directory using config replace in NXOS.

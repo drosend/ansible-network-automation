@@ -1,0 +1,39 @@
+---
+
+bgp_routerid: "192.168.0.1"
+
+bgp_update_source: loopback2
+
+bgp_neighbors:
+  eqx-rack4-leaf1:
+    ip: 192.168.0.1
+    asn: 65003
+    rr_client: yes
+  eqx-rack4-leaf2:
+    ip: 192.168.0.1
+    asn: 65003
+    rr_client: yes
+  eqx-rack5-leaf1:
+    ip: 192.168.0.1
+    asn: 65003
+    rr_client: yes
+  eqx-rack5-leaf2:
+    ip: 192.168.0.1
+    asn: 65003
+    rr_client: yes
+  eqx-bgw1:
+    ip: 192.168.0.1
+    asn: 65003
+    rr_client: yes
+  eqx-bgw2:
+    ip: 192.168.0.1
+    asn: 65003
+    rr_client: yes
+  eqx-rack2-leaf1:
+    ip: 192.168.0.1
+    asn: 65003
+    rr_client: yes
+  eqx-rack2-leaf2:
+    ip: 192.168.0.1
+    asn: 65003
+    rr_client: yes

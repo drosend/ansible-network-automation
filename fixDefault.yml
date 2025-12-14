@@ -1,0 +1,13 @@
+---
+
+- hosts: NXOS
+  gather_facts: no
+
+  tasks:
+
+  - name: Fix settings for default options in running-config
+    cisco.nxos.config:
+      lines:
+        - service exclude-bootconfig
+        #- no system default switchport
+        #- system default switchport shutdown

@@ -1,0 +1,34 @@
+---
+- name: Backup device config
+  hosts: localhost
+  gather_facts: yes
+  become: no
+
+  tasks:
+  - ansible.builtin.debug:
+      msg: "Setting date variable to {{ hostvars.localhost.ansible_date_time.date }}"
+    tags:
+      - [ never, save ]
+
+- name: Apply CSSM
+  hosts: IOS
+  gather_facts: yes
+
+  tasks:
+    - name: Backup IOS
+      include_role: 
+        name: campus/backup-campus
+      when:
+        - "'IOS' in group_names"
+      tags:
+        - [ never, save ]
+
+    - name: Apply CSSM
+      include_role:
+        name: campus/applyCSSM
+
+    - name: Save
+      include_role:
+        name: campus/save
+      tags:
+        - [ "never", "save" ]

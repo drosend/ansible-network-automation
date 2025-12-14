@@ -1,0 +1,110 @@
+# {{ inventory_hostname }} Documentation
+
+This document is a high level overview of the device configuration for {{ inventory_hostname }}. It is intended to provide a quick reference for the device configuration and is not intended to be a comprehensive guide to the device configuration.
+
+It is based off of the ansible inventory for the device and updated when a configuration is generated. This file was last updated {{  hostvars.localhost.ansible_date_time.date }}.
+
+## Basic Device Information
+
+| Hostname | Datacenter | Firmware Version | Serial Number | Management IP |
+| -------- | ---------- | ------------------------ | ------------- | ------------- |
+| {{ inventory_hostname }} | {{ affiliate }} | {{ current_sw_ver }} | {{ serial_number }} | {{ mgmt_ip }} |
+ 
+## Fabric role
+
+{% if 'Leaf' in group_names %}
+This device is a leaf switch. It is responsbile for first hop connectivity to our end hosts.
+
+The configuration on this device primarily consists of downstream interface config and VRF/VLAN identifiers. It is most likely in a VPC pair.
+{% elif 'Spine' in group_names %}
+This device is a spine switch. This device connects all our leaf and border gateway devices together.
+
+Because this device simply connects devices together, the configuration is primarily BGP configuration. It is configurated as a router reflector and all the devices and does not contain and VRF/VLAN information, only support for passing it along.
+
+In addtion, the device acts as the PIM RP for the multicast underlay for VXLAN.
+{% elif 'mulsite_bgw' in group_names %}
+This device is a multisite border gateway. This device connects our datacenters together as well as providing north-south connectivity to end users and other resources outside the fabric
+
+The configuration on this device contains all VRF/VLANs, in addtion to VRF Lite config to talk with our firewall for inter-VRF config. It also has DCI interfaces to the other datacenter.
+{% endif %}
+
+## General device configuration
+
+| Configuration Type | Details |
+| ------------------ | ------- |
+| **DNS Servers** | {% if dns is defined %}{% for server in dns.pool %}{{ server }}<br>{% endfor %}{% else %}No DNS servers configured{% endif %} |
+| **AAA Servers** | {% if aaa is defined %}{{ aaa.server }}{% else %}No AAA servers configured{% endif %} |
+| **NTP Servers** | {% if ntp is defined %}{% for server in ntp.pool %}{{ server }}<br>{% endfor %}{% else %}No NTP servers configured{% endif %} |
+| **Syslog Servers** | {% if syslog is defined %}{% for server in syslog.pool %}{{ server }}<br>{% endfor %}{% else %}No Syslog servers configured{% endif %} |
+| **SNMP Communities** | {% if snmp is defined %}{% for community in snmp.communities %}{{ community.community }} ({{ community.type }})<br>{% endfor %}{% else %}No SNMP communities configured{% endif %} |
+
+{% if bgp_neighbors is defined %}
+## BGP overview
+| Neighbor | IP | AS Number |
+| -------- | -- | --------- |
+{% for neighbor_name, neighbor in bgp_neighbors.items() %}
+| {{ neighbor_name | upper }} | {{ neighbor.ip }} | {{ neighbor.asn }} |
+{% endfor %}
+{% endif %}
+
+## Interface overview 
+
+### Fabric Loopbacks
+| Interface | IP Address | Description |
+| --------- | ---------- | ----------- |
+{% for port in sorted_interfaces %}
+{%    if port.type is defined and port.type == 'fabric_loopback' %}
+| {{ port.interface }} | {{ port.ip }} | {{ port.description }} |
+{%    endif %}
+{% endfor %}
+
+### Fabric Physical Interfaces
+| Interface | Description |
+| --------- | ----------- |
+{% for port in sorted_interfaces %}
+{%    if port.type is defined and port.type == 'fabric_uplink' %}
+| {{ port.interface }} | {{ port.description }} |
+{%    endif %}
+{% endfor %}
+
+{% if 'mulsite_bgw' in group_names %}
+### DCI Interfaces
+| Interface | Description | IP Address |
+| --------- | ----------- | ---------- |
+{%    for port in sorted_interfaces %}
+{%      if port.type is defined and port.type == 'dci' %}
+| {{ port.interface }} | {{ port.description }} | {{ port.ip }} |
+{%      endif %}
+{%    endfor %}
+{% endif %}
+
+{% if vpc_interfaces is defined or server_interfaces is defined or interfaces is defined %}
+### Client Interfaces
+| Interface | VPC |Description | Switchport Mode | Access VLAN | Native VLAN |
+| --------- | --- |----------- | --------------- | ----------- | ----------- |
+{%      for port in sorted_interfaces %}
+{%          if port.type is defined and port.type == 'trunk' %}
+| {{ port.interface }} | {% if port.vpc is defined %}{{ port.vpc }}{% else %}**No**{% endif %} | {{ port.description }} | Trunk | N/A | {% if port.native is defined %}{{ port.native }}{% else %}Default{% endif %} |
+{%          elif port.type is defined and port.type == 'access' %}
+| {{ port.interface }} | {% if port.vpc is defined %}{{ port.vpc }}{% else %}**No**{% endif %} | {{ port.description }} | Access | {{ port.vlan }} | N/A | 
+{%          endif %}
+{%      endfor %}
+{% endif %}
+
+{% if 'Spine' not in group_names and sorted_combined_vrf is defined %}
+## VRF/VLAN Overview
+| VRF | VLANs | Subnet |
+| --- | ----- | ------ |
+{%    for vrf in sorted_combined_vrf %}
+| {{ vrf.name }} | {% if vrf.l2_vlans is defined %}{% for vlan in vrf.l2_vlans %}{{ vlan.name }}<br>{% endfor %}{% else %}None{% endif %} | {% if vrf.l2_vlans is defined %}{% for vlan in vrf.l2_vlans %}{{ vlan.subnet }}<br>{% endfor %}{% else %}None{% endif %} |
+{%    endfor %}
+
+### Non-Routed Vlan Overview
+| Name | VLAN |
+| ---- | ---- |
+{%    for seg in L2ONLY %}
+{%      for vlan in seg.l2_vlans %}
+| {{ vlan.name }} | {{ vlan.vlan_id }} |
+{%      endfor %}
+{%    endfor %}
+{% endif %}

@@ -1,0 +1,45 @@
+---
+
+snmp:
+  contact: itdepartment@example.com
+  communities:
+    - community: example
+      type: ro
+      ip: 192.168.0.1
+
+acl:
+  - name: SNMP
+    type: standard
+    rules: 
+      - ip: 192.168.0.1
+        action: permit
+
+dns:
+  pool:
+    - 192.168.0.1
+  domain: network.example.local
+
+ntp:
+  pool:
+    - 192.168.0.1
+    - 192.168.0.1
+
+syslog:
+  pool:
+    - 192.168.0.1
+
+# Vault key is in S3
+local_user:
+  # Builtin admin
+  - name: admin
+    role: network-admin
+    password: !vault |
+          $ANSIBLE_VAULT;1.1;AES256
+          [REDACTED]
+  # GRPC User
+  # Per NXOS: User Role 'network-operator:' is inappropriate for NXOS Programmability; only 'network-admin'
+  - name: monitor
+    role: network-admin
+    password: !vault |
+          $ANSIBLE_VAULT;1.1;AES256
+          [REDACTED]

@@ -1,0 +1,23 @@
+---
+# These variables are pulled from the device and saved here for use.
+
+current_sw_ver: X.X(X)
+serial_number: EXAMPLE12345
+boot_variable: bootflash:///nxos.X.X.X.bin
+model: N9K-EXAMPLE
+mgmt_ip: 192.168.0.1/24
+
+# This is the salted hash of users from the device. We need this because every salt is different per device and we cannot control this.
+hash:
+  - name: admin
+    value: '$5$EXAMPLE$EXAMPLEHASH'
+    role: network-admin
+
+# Same as above. For some reason NXOS requires the admin user for SNMP in order to apply config. "User config file does not contain mandatory [snmp-server user admin ] command."
+snmp_hash:
+  - name: admin
+    role: network-admin
+    value1: '0xEXAMPLE'
+    value2: 'localizedkey'
+    priv: 0xEXAMPLE
+    localized: localizedkey

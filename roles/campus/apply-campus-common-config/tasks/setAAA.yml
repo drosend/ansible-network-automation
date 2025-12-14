@@ -1,0 +1,44 @@
+---
+
+# Enable the new model to configure RADIUS servers for auth
+- name: Enable AAA
+  cisco.ios.ios_config:
+    lines:
+      - "aaa new-model"
+  when:
+    - "'IOS' in group_names"
+  tags:
+    - aaa
+
+# Set the RADIUS servers and create the group
+- name:  Set AAA Group server
+  cisco.ios.ios_config:
+    lines:
+      - "ip vrf forwarding {{ mgmt_vrf }}"
+      - "ip radius source-interface {{ mgmt_int }}"
+      - "server-private {{ aaa.server }} key {{ aaa.key }}"
+    parents:
+      - "aaa group server radius {{ aaa.groupname }}"
+    replace: block
+  when:
+    - "'IOS' in group_names"
+  tags:
+    - aaa
+
+# Set RADIUS group for login auth
+- name: Set AAA login method
+  cisco.ios.ios_config:
+    lines:
+      - aaa authentication login default group {{ aaa.groupname }} local
+  when:
+    - "'IOS' in group_names"
+
+# Set RADIUS group for enable auth
+- name: Set AAA Auth method
+  cisco.ios.ios_config:
+    lines:
+      - aaa authorization exec default group {{ aaa.groupname }} local
+  when:
+    - "'IOS' in group_names"
+  tags:
+    - aaa

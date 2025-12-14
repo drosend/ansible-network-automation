@@ -1,0 +1,186 @@
+version {{ current_sw_ver }} Bios:version
+{#
+    Host and VDC parameters
+#}
+hostname {{ inventory_hostname }}
+vdc {{ inventory_hostname }} id 1
+  limit-resource vlan minimum 16 maximum 4094
+  limit-resource vrf minimum 2 maximum 4096
+  limit-resource port-channel minimum 0 maximum 511
+  limit-resource m4route-mem minimum 58 maximum 58
+  limit-resource m6route-mem minimum 8 maximum 8
+
+{# 
+    Features 
+#}
+{% for feature in mgmt_features %}
+feature {{ feature }}
+{% endfor %}
+{% for feature in features %}
+feature {{ feature }}
+{% endfor %}
+{#
+    Local admin account config
+    NOTE: THIS DOES NOT CONFIGURE THE LOCAL ADMIN PASSWORD!
+    The actual password is stored in the inventory file and is encrypted using Ansible Vault. It needs to be applied to the device with a different role in order to update.
+    This line is simply the hash collected from the device after the password is set. This is due to the salt that is used when storing the password in the running config.
+    Because it's salted I don't have an issue storing this offline.
+#}
+
+no password strength-check
+{% for hash in hash %}
+username {{ hash.name }} password 5 {{ hash.value }}  role {{ hash.role }}
+{%    if hash.name != 'admin' %}
+username {{ hash.name }} passphrase  lifetime 99999 warntime 14 gracetime 3
+{%    endif %}
+{% endfor %}
+
+ssh key rsa 2048
+
+{#
+    Banner config. Relies on variables that need to get stored locally first, model and serial number
+#}
+banner motd . 
+
+*****************************************************************************
+MAP COMMUNCATIONS
+{{ affiliate }} | {{ city }}, {{ state }}
+{% if serial_number is defined %}
+{{ model }}  | SN: {{ serial_number }}
+{% endif %}
+*****************************************************************************
+
+.
+
+{#
+    DNS Config
+#}
+{% if dns is defined %}
+ip domain-lookup
+ip domain-name {{ dns.domain }}
+{%    for server in dns.pool %}
+ip name-server {{ server }} use-vrf management
+{%    endfor %}
+{% endif %}
+{#
+    AAA Config
+#}
+{% if aaa is defined %}
+radius-server host {{ aaa.server }} key 7 "{{ aaa.key }}" authentication accounting 
+{% endif %}
+{% if dns is not defined %}
+no ip domain-lookup
+{% endif %}
+copp profile strict
+{#
+    SNMP Config
+#}
+{% if snmp is defined %}
+snmp-server contact {{ snmp.contact }}
+snmp-server location {{ city }}, {{ state }}
+{% endif %}
+{#
+    This is required whether or not SNMP is being used. The admin user is required for NXOS to process the patch.
+#}
+{% for hash in snmp_hash %}
+snmp-server user {{ hash.name }} {{ hash.role }} auth md5 {{ hash.value1 }} priv {{ hash.priv }} {{ hash.value2 }} localizedV2key
+{% endfor %}
+rmon event 1 log trap public description FATAL(1) owner PMON@FATAL
+rmon event 2 log trap public description CRITICAL(2) owner PMON@CRITICAL
+rmon event 3 log trap public description ERROR(3) owner PMON@ERROR
+rmon event 4 log trap public description WARNING(4) owner PMON@WARNING
+rmon event 5 log trap public description INFORMATION(5) owner PMON@INFO
+{% if virtual is defined %}
+no system default switchport
+system default switchport shutdown
+{% endif %}
+{% if snmp is defined %}
+{%    for community in snmp.communities %}
+snmp-server community {{ community.community }} group network-operator
+{%    endfor %}
+{% endif %}
+{#
+    NTP Config
+#}
+{% if ntp is defined %}
+{%    for server in ntp.pool %}
+ntp peer {{ server }} use-vrf management
+{%    endfor %}
+ntp source-interface mgmt0
+ntp logging
+{% endif %}
+{#
+    Syslog Config
+#}
+{% if syslog is defined %}
+{%    for server in syslog.pool %}
+logging server {{ server }}
+{%    endfor %}
+{% endif %}
+{#
+    VLAN Configuration
+    This first line uses a custom filter to make the vlans look like they need to be in the configuration
+#}
+
+{% set vlan_range = (
+  (vlans | default([])) | map(attribute='tag') | list
+) %}
+
+vlan 1,{{ vlan_range | range_format }}
+{%    for vlan in vlans %}
+vlan {{ vlan.tag }}
+  name {{ vlan.name }}
+{%    endfor %}
+
+vrf context management
+  ip route 0.0.0.0/0 {{ oob_net | ansible.utils.ipaddr('first_usable') }}
+
+{#
+    Interface Configuration
+#}
+{% for port in sorted_interfaces %}
+{%    if 'Ethernet' in port.interface %}
+
+interface {{ port.interface }}
+{%        if port.type is defined %}
+{# 
+  Trunk interface VPC and Single 
+#}
+{%            if port.type == 'trunk' %}
+  description {{ port.description }}
+  switchport
+  switchport mode trunk
+{%                if port.native is defined %}
+  switchport trunk native vlan {{ port.native }}
+{%                endif %}
+{%              if port.uplink is not defined %}
+  spanning-tree port type edge
+{% endif %}
+{%                if port.shutdown is not defined %}
+  no shutdown
+{%                endif %}
+{# 
+  Access interface VPC and Single 
+#}
+{%            elif port.type == 'access' %}
+  description {{ port.description }}
+  switchport
+  switchport access vlan {{ port.vlan }}
+{%              if port.uplink is not defined %}
+  spanning-tree port type edge
+{% endif %}
+{%                if port.shutdown is not defined %}
+  no shutdown
+{%                endif %}
+{%            endif %}
+{%        endif %}
+{%    endif %}
+{% endfor %}
+
+interface mgmt0
+  vrf member management
+  ip address {{ mgmt_ip }}
+
+line console
+line vty
+service exclude-bootconfig

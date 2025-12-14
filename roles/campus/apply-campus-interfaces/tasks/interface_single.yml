@@ -1,0 +1,141 @@
+###
+
+# Configures an access interface which would face a normal endpoint
+- name: Single - Apply access interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.value['description'] }}
+    - switchport mode access
+    - switchport access vlan {{ item.value['vlan'] }}
+    - switchport protected
+    - switchport port-security violation restrict
+    - switchport port-security maximum 2
+    - spanning-tree portfast
+    - spanning-tree bpduguard enable
+    - service-policy input QOS_IN
+    parents:
+    - interface {{ item.key }}
+    replace: block
+    before:
+    - default interface {{ item.key }}
+  loop: "{{ interfaces|dict2items }}"
+  register: single_unprotected_interface_changed
+  notify: 
+    - bounce
+  when:
+    - item.value['type'] == "access"
+    - item.value['unprotected'] is not defined
+  tags:
+    - interface_single
+
+# Configures an unprotected access interface, defined by the 'unprotected' value in the interface inventory
+- name: Single - Apply unprotected access interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.value['description'] }}
+    - switchport mode access
+    - switchport access vlan {{ item.value['vlan'] }}
+    - spanning-tree portfast
+    - spanning-tree bpduguard enable
+    - service-policy input QOS_IN
+    parents:
+    - interface {{ item.key }}
+    replace: block
+    before:
+    - default interface {{ item.key }}
+  loop: "{{ interfaces|dict2items }}"
+  register: single_protected_interface_changed
+  notify: 
+    - bounce
+  when:
+    - item.value['type'] == "access"
+    - item.value['unprotected'] is defined
+  tags:
+    - interface_single
+ 
+ # Configures trunk interfaces
+- name: Single - Apply trunk interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.value['description'] }}
+    - switchport mode trunk
+    parents:
+    - interface {{ item.key }}
+  loop: "{{ interfaces|dict2items }}"
+  when:
+    - item.value['type'] == "trunk"
+  tags:
+    - interface_single
+
+# Configures any underlay interfaces for a port channel that are defined, port_channel config is located in a seperate task
+- name: Single - Apply port_channel underlay
+  cisco.ios.ios_config:
+    lines:
+    - channel-group {{ item.value['port_channel'] }} mode active
+    parents:
+    - interface {{ item.key }}
+  loop: "{{ interfaces|dict2items }}"
+  when:
+    - item.value['port_channel'] is defined
+  tags:
+    - interface_single
+
+# Configures a port for an AP
+- name: Single - Apply AP interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.value['description'] }}
+    - switchport mode trunk
+    - switchport trunk native vlan 10
+    - switchport trunk allowed vlan 10,40,50,1000
+    parents:
+    - interface {{ item.key }}
+    replace: block
+    before:
+    - default interface {{ item.key }}
+  loop: "{{ interfaces|dict2items }}"
+  register: single_ap_interface_changed
+  notify: 
+    - bounce
+  when:
+    - item.value['type'] == "ap"
+  tags:
+    - interface_single
+
+# Configures a port that points to another network device
+- name: Single - Apply network device facing interfaces
+  cisco.ios.ios_config:
+    lines:
+    - description {{ item.value['description'] }}
+    - switchport mode access
+    - switchport access vlan {{ item.value['vlan'] }}
+    - spanning-tree portfast
+    - spanning-tree bpduguard enable
+    parents:
+    - interface {{ item.key }}
+    replace: block
+  loop: "{{ interfaces|dict2items }}"
+  when:
+    - item.value['type'] == "network"
+    - item.value['unprotected'] is defined
+  tags:
+    - interface_single
+
+# Configures a management port for the switch itself, since the switch is looped back into itself we want to prevent a lockout by bouncing the port or defaulting it if something is changed.
+# I made this because that exact scenario happened to me :p
+- name: Single - Apply switch management port
+  cisco.ios.ios_config:
+    lines:
+    - description SWITCH_MGMT_PORT
+    - switchport mode access
+    - switchport access vlan 10
+    - spanning-tree portfast
+    - spanning-tree bpduguard enable
+    parents:
+    - interface {{ item.key }}
+    replace: line
+  loop: "{{ interfaces|dict2items }}"
+  when:
+    - item.value['type'] == "SWITCH_MGMT_PORT"
+  tags:
+    - interface_single

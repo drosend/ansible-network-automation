@@ -1,0 +1,13 @@
+---
+
+# Set the NTP server
+- name: Set NTP server
+  cisco.ios.ios_ntp:
+    server: "{{ item }}"
+    logging: false
+    state: present
+  loop: "{{ ntp.pool }}"
+  when:
+    - "'IOS' in group_names"
+  tags:
+    - ntp

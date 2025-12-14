@@ -1,0 +1,6 @@
+---
+
+- name: Apply template to online device
+  cisco.ios.ios_config:
+    src: Cisco-C9200-vars.j2
+    diff_against: startup

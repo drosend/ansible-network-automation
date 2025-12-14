@@ -1,0 +1,64 @@
+---
+
+- name: Ensure scp-server is enabled
+  cisco.nxos.feature:
+    feature: scp-server
+    state: enabled
+  tags:
+    - diff
+
+- name: Make sure most recent running-config is on device
+  cisco.nxos.nxos_file_copy:
+    local_file: inventory/containerlab/host_vars/{{ inventory_hostname }}/config/running-config.cfg
+    remote_file: replace.cfg
+  when:
+    - "'TESTING' in inventory_hostname"
+  tags:
+    - diff
+
+- name: Make sure most recent running-config is on device
+  cisco.nxos.nxos_file_copy:
+    local_file: inventory/prod/datacenter/host_vars/{{ inventory_hostname }}/config/running-config.cfg
+    remote_file: replace.cfg
+  when:
+    - "'TESTING' not in inventory_hostname"
+  tags:
+    - diff
+
+- name: Gather config patch
+  cisco.nxos.nxos_command:
+    commands:
+      - config replace bootflash:///replace.cfg show-patch
+  register: patch
+  tags:
+    - diff
+
+- name: Replace \n with newlines
+  set_fact:
+    formatted: "{{ patch.stdout | regex_replace('\\\\n', '\n') }}"
+  tags:
+    - diff
+
+- name: Output patch commands to be executed
+  ansible.builtin.copy:
+    content: "{{ formatted }}"
+    dest: inventory/prod/datacenter/host_vars/{{ inventory_hostname }}/config/patch.cfg
+  when:
+    - "'TESTING' not in inventory_hostname"
+  tags:
+    - diff
+
+- name: Output patch commands to be executed - Test
+  ansible.builtin.copy:
+    content: "{{ formatted }}"
+    dest: inventory/containerlab/host_vars/{{ inventory_hostname }}/config/patch.cfg
+  when:
+    - "'TESTING' in inventory_hostname"
+  tags:
+    - diff
+
+- name: Note
+  ansible.builtin.debug:
+    msg: "Diff file created at host_vars/{{ inventory_hostname }}/config/patch.cfg. Inspect to ensure the changes are as you expect."
+  tags:
+    - diff

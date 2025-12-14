@@ -1,0 +1,637 @@
+version {{ current_sw_ver }} Bios:version
+{#
+    Host and VDC parameters
+#}
+hostname {{ inventory_hostname }}
+vdc {{ inventory_hostname }} id 1
+  limit-resource vlan minimum 16 maximum 4094
+  limit-resource vrf minimum 2 maximum 4096
+  limit-resource port-channel minimum 0 maximum 511
+{% if 'multisite_bgw' in group_names %}
+  limit-resource u4route-mem minimum 248 maximum 248
+  limit-resource u6route-mem minimum 96 maximum 96
+{% endif %}
+  limit-resource m4route-mem minimum 58 maximum 58
+  limit-resource m6route-mem minimum 8 maximum 8
+
+{# 
+    Features 
+#}
+{% for feature in mgmt_features %}
+feature {{ feature }}
+{% endfor %}
+{% if vpc_domain is defined %}
+{% if physical_peerlink is defined %}
+cfs eth distribute
+{% endif %}
+cfs ipv4 distribute
+{% endif %}
+{% if "nv overlay" in features %}
+nv overlay evpn
+{% endif %}
+{% for feature in features %}
+{# Frustratingly, NXOS puts the ngoam feature under the multisite border gateway line. Need to exclude it here #}
+{%    if feature != "ngoam" %}
+feature {{ feature }}
+{%    endif %}
+{% endfor %}
+{% if "multisite_bgw" in group_names and multisite_id is defined %}
+evpn multisite border-gateway {{ multisite_id }}
+{% endif %}
+{% for feature in features %}
+{%    if feature == "ngoam" %}
+feature {{ feature }}
+{%    endif %}
+{% endfor %}
+{#
+    Local admin account config
+    NOTE: THIS DOES NOT CONFIGURE THE LOCAL ADMIN PASSWORD!
+    The actual password is stored in the inventory file and is encrypted using Ansible Vault. It needs to be applied to the device with a different role in order to update.
+    This line is simply the hash collected from the device after the password is set. This is due to the salt that is used when storing the password in the running config.
+    Because it's salted I don't have an issue storing this offline.
+#}
+
+no password strength-check
+{% for hash in hash %}
+username {{ hash.name }} password 5 {{ hash.value }}  role {{ hash.role }}
+{%    if hash.name != 'admin' %}
+username {{ hash.name }} passphrase  lifetime 99999 warntime 14 gracetime 3
+{%    endif %}
+{% endfor %}
+
+ssh key rsa 2048
+
+{#
+    Banner config. Relies on variables that need to get stored locally first, model and serial number
+#}
+banner motd . 
+
+*****************************************************************************
+{{ affiliate }} | {{ city }}, {{ state }}
+{% if serial_number is defined %}
+{{ model }}  | SN: {{ serial_number }}
+{% endif %}
+*****************************************************************************
+
+.
+
+{#
+    DNS Config
+#}
+{% if dns is defined %}
+ip domain-lookup
+ip domain-name {{ dns.domain }}
+{%    for server in dns.pool %}
+ip name-server {{ server }} use-vrf management
+{%    endfor %}
+{% endif %}
+{#
+    AAA Config
+#}
+{% if aaa is defined %}
+radius-server host {{ aaa.server }} key 7 "{{ aaa.key }}" authentication accounting 
+{% endif %}
+{% if dns is not defined %}
+no ip domain-lookup
+{% endif %}
+copp profile strict
+{#
+    Hardware settings for VPC for N9KV
+#}
+{% if "TESTING" in inventory_hostname %}
+hardware access-list tcam region racl 512
+hardware access-list tcam region arp-ether 256
+{% endif %}
+{#
+    Hardware settings for virtual peerlink - REQUIRED FOR PEERLNK TO FORWARD TRAFFIC
+#}
+{% if vpc_domain is defined %}
+{%    if physical_peerlink is not defined %}
+hardware access-list tcam region ing-racl 512
+hardware access-list tcam region ing-flow-redirect 512
+{%    endif %}
+{% endif %}
+{#
+    BFD Echo settings
+#}
+{% if "bfd" in features %}
+{%    for interface in fabric_interfaces %}
+{%        if interface.bfd_source is defined %}
+bfd echo-interface {{ interface.interface }}
+{%        endif %}
+{%    endfor %}
+{% endif %}
+{#
+    SNMP Config
+#}
+{% if snmp is defined %}
+snmp-server contact {{ snmp.contact }}
+snmp-server location {{ city }}, {{ state }}
+{% endif %}
+{#
+    This is required whether or not SNMP is being used. The admin user is required for NXOS to process the patch.
+#}
+{% for hash in snmp_hash %}
+snmp-server user {{ hash.name }} {{ hash.role }} auth md5 {{ hash.value1 }} priv {{ hash.priv }} {{ hash.value2 }} {{ hash.localized }}
+{% endfor %}
+rmon event 1 log trap public description FATAL(1) owner PMON@FATAL
+rmon event 2 log trap public description CRITICAL(2) owner PMON@CRITICAL
+rmon event 3 log trap public description ERROR(3) owner PMON@ERROR
+rmon event 4 log trap public description WARNING(4) owner PMON@WARNING
+rmon event 5 log trap public description INFORMATION(5) owner PMON@INFO
+{% if virtual is defined %}
+no system default switchport
+system default switchport shutdown
+{% endif %}
+{% if snmp is defined %}
+{%    for community in snmp.communities %}
+snmp-server community {{ community.community }} group network-operator
+{%    endfor %}
+{% endif %}
+{#
+    NTP Config
+#}
+{% if ntp is defined %}
+{%    for server in ntp.pool %}
+ntp peer {{ server }} use-vrf management
+{%    endfor %}
+ntp source-interface mgmt0
+ntp logging
+{% endif %}
+{#
+    Syslog Config
+#}
+{% if syslog is defined %}
+{%    for server in syslog.pool %}
+logging server {{ server }}
+{%    endfor %}
+{% endif %}
+{# 
+    Anycast Gateway MAC address
+#}
+{% if global_anycast_gw is defined %}
+fabric forwarding anycast-gateway-mac {{ global_anycast_gw }}
+{% endif %}
+{#
+    PIM Config
+#}
+ip pim rp-address {{ rp_anycast }} group-list 224.0.0.0/4
+ip pim ssm range 224.0.0.0/8
+{% if 'Spine' in group_names %}
+{%    for rp in pim_rp %}
+ip pim anycast-rp {{ rp_anycast }} {{ rp }}
+{%    endfor %}
+{% endif %}
+{% if "bfd" in features %}
+ip pim bfd
+{% endif %}
+{#
+    VLAN Configuration
+    This first line uses a custom filter to make the vlans look like they need to be in the configuration
+#}
+{% if 'vn-segment-vlan-based' in features %}
+{%    if 'multisite_bgw' in group_names %}
+{%        set vlan_range = (
+  (sorted_combined_vrf| default([])) | map(attribute='l3vni_vlan') | list +
+  (sorted_combined_vrf| default([])) | map(attribute='vrf_lite_vlan') | list +
+  (sorted_combined_vrf| default([])) | selectattr('l2_vlans', 'defined') | selectattr('l2_vlans', 'ne', None) | map(attribute='l2_vlans') | map('map', attribute='vlan_id') | sum(start=[]) +
+  (L2ONLY| default([])) | map(attribute='l2_vlans') | map('map', attribute='vlan_id') | sum(start=[]) 
+) %}
+{%    else %}
+{%        set vlan_range = (
+  (sorted_combined_vrf| default([])) | map(attribute='l3vni_vlan') | list +
+  (sorted_combined_vrf| default([])) | selectattr('l2_vlans', 'defined') | selectattr('l2_vlans', 'ne', None) | map(attribute='l2_vlans') | map('map', attribute='vlan_id') | sum(start=[]) +
+  (L2ONLY| default([])) | map(attribute='l2_vlans') | map('map', attribute='vlan_id') | sum(start=[]) 
+) %}
+{%    endif %}
+vlan 1,{{ vlan_range | range_format }}
+{%    for vlan in sorted_vlans %}
+vlan {{ vlan.vlan_id }}
+  name {{ vlan.name }}
+  vn-segment {{ vlan.vni }}
+{%    endfor %}
+{% else %}
+vlan 1
+{% endif %}
+{#
+    VRF Configuration
+#}
+
+{% if 'Spine' not in group_names %}
+{%    if 'Leaf' in group_names %}
+route-map DIRECT->BGP permit 10
+{%    endif %}
+{%    for vrf in sorted_combined_vrf %}
+vrf context {{ vrf.name }}
+  vni {{ vrf.vni }}
+  rd auto
+  address-family ipv4 unicast
+    route-target both auto evpn
+{%    endfor %}
+{% endif %}
+{% if 'TESTING' in inventory_hostname %}
+vrf context management
+  ip route 0.0.0.0/0 10.0.0.2 {# clab default gateway #}
+{% else %}
+vrf context management
+  ip route 0.0.0.0/0 {{ oob_net | ansible.utils.ipaddr('first_usable') }}
+{% endif %}
+{#
+    VPC Config
+#}
+{% if vpc_domain is defined %}
+
+vpc domain {{ vpc_domain }}
+  peer-switch
+  peer-keepalive destination {{ vpc_peer_keepalive.peer_ip }} source {{ vpc_peer_keepalive.source }} vrf default
+{%    if physical_peerlink is not defined %}
+  virtual peer-link destination {{ vpc_peer_link.peer_ip }} source {{ vpc_peer_link.source }} dscp 56
+{%    endif %}
+  peer-gateway
+{%    if 'multisite_bgw' in group_names %}
+  layer3 peer-router
+{%    endif %}
+  fast-convergence
+  ipv6 nd synchronize
+  ip arp synchronize
+{% endif %}
+{% if 'vn-segment-vlan-based' in features %}
+
+interface Vlan1
+  no ip redirects
+  no ipv6 redirects
+{# 
+    Compile all the SVI interfaces
+#}
+{%    for vlan in sorted_vlans %}
+{# L3VNI VRF Interface used for symmetric IRB #}
+{%        if vlan.l3vni is defined %}
+
+interface Vlan{{ vlan.vlan_id }}
+  description {{ vlan.vrf }} - VRF_INTERFACE
+  no shutdown
+  mtu {{ mtu }}
+  vrf member {{ vlan.vrf }}
+  no ip redirects
+  ip forward
+  no ipv6 redirects
+{# External VLAN interface used for VRF-Lite termination #}
+{%        elif vlan.vrf_lite is defined and 'multisite_bgw' in group_names %}
+
+interface Vlan{{ vlan.vlan_id }}
+  description {{ vlan.vrf }}_EXTERNAL
+  no shutdown
+  mtu {{ mtu }}
+  vrf member {{ vlan.vrf }}
+  no ip redirects
+  ip address {{ vrf_subinterfaces[vlan.vrf].net }}
+  no ipv6 redirects
+{# Anycast Gateway SVI which goes onto the LEAF only #}
+{%        elif vlan.l3vni is not defined and vlan.vrf_lite is not defined and vlan.vrf is defined and global_anycast_gw is defined %}
+
+interface Vlan{{ vlan.vlan_id }}
+  description {{ vlan.name }}
+  no shutdown
+  mtu {{ mtu }}
+  vrf member {{ vlan.vrf }}
+  no ip redirects
+  ip address {{ vlan.subnet | ansible.utils.ipaddr('1') }}
+  no ipv6 redirects
+  fabric forwarding mode anycast-gateway
+{%        endif %}
+{%    endfor %}
+{% endif %}
+{#
+    Port-Channel config
+    This comes from the vpc_interfaces list
+#}
+{% if vpc_interfaces %}
+{%    for port_channel in vpc_interfaces %}
+
+interface port-channel{{ port_channel.vpc }}
+  description {{ port_channel.description }}
+{%        if port_channel.type == 'access' %}
+  switchport
+  switchport access vlan {{ port_channel.vlan }}
+{%        elif port_channel.type == 'trunk' %}
+  switchport
+  switchport mode trunk
+{%        endif %}
+{%        if port_channel.native is defined %}
+  switchport trunk native vlan {{ port_channel.native }}
+{%        endif %}
+{%        if port_channel.mtu is defined %}
+  mtu {{ port_channel.mtu }}
+{%        else %}
+  mtu {{ mtu }}
+{%        endif %}
+  vpc {{ port_channel.vpc }}
+{%     endfor %}
+{% endif %}
+{#
+    VPC Peer Port-channel
+#}
+{% if vpc_domain is defined %}
+
+interface port-channel{{ vpc_peerlink_portchannel }}
+  switchport
+  switchport mode trunk
+  spanning-tree port type network
+  vpc peer-link
+{% endif %}
+{#
+    VTEP configuration
+#}
+{% if 'vn-segment-vlan-based' in features %}
+
+interface nve1
+  no shutdown
+  description VXLAN VTEP Interface
+  host-reachability protocol bgp
+  advertise virtual-rmac
+  source-interface loopback1
+{%    if 'multisite_bgw' in group_names %}
+  multisite border-gateway interface loopback5
+{%    endif %}
+{%    for vni in sorted_vlans_by_vni %}
+{%        if vni.l3vni is defined %}
+  member vni {{ vni.vni }} associate-vrf
+{%        elif vni.vrf_lite is defined %}
+  member vni {{ vni.vni }}
+    mcast-group {{ external_mcast }} 
+{%        elif vni.mcast_group is defined %}
+  member vni {{ vni.vni }}
+{%            if 'Leaf' in group_names %}
+    suppress-arp
+{%            elif 'multisite_bgw' in group_names and vni.site_local is not defined %}
+    multisite ingress-replication
+{%            endif %}
+    mcast-group {{ vni.mcast_group }}
+{%        endif %}
+{%    endfor %}
+{% endif %}
+{#
+    Interface Configuration
+
+    There are 3 different interface config variables this will loop through:
+    fabric_interfaces: This contains fabric level interfaces for underlay/overlay operation
+    server_interfaces: This contains downstream single homed server interfaces IE no vpc
+    vpc_interfaces: Duel homed VPC interfaces shared by group_var
+
+    The interfaces will get combined into one list by ansible and iterated over. Default interfaces exist for each interface not configured explicitly.
+
+    There are 3 different loops because of how the interfaces need to be placed into the configuration. They are sorted already but not in the right way cisco wants. Goes:
+    Ethernet1/$
+    mgmt0
+    Loopback$
+#}
+{% for port in sorted_interfaces %}
+{%    if 'Ethernet' in port.interface %}
+
+interface {{ port.interface }}
+{%        if port.type is defined %}
+{#
+  VPC Physical Peerlink
+#}
+{%            if port.type == 'vpc_physical_peerlink' %}
+  description VPC_PEERLINK
+  switchport
+  switchport mode trunk
+  channel-group {{ vpc_peerlink_portchannel }} mode active
+  no shutdown
+{%            endif %}
+{# 
+  DCI Interface 
+#}
+{%            if port.type == 'dci' %}
+  description {{ port.description }}
+{%                if port.mtu is defined %}
+  mtu {{ port.mtu }}
+{%                else %}
+  mtu {{ mtu }}
+{%                endif %}
+{%                if port.mac_address is defined %}
+  mac-address {{ port.mac_address }}
+{%                endif %}
+  ip address {{ port.ip }}
+  ip router ospf 1 area 0.0.0.0
+{%                if port.shutdown is not defined %}
+  no shutdown
+{%                endif %}
+  evpn multisite dci-tracking
+{# 
+  Fabric Uplink 
+#}
+{%            elif port.type == 'fabric_uplink' %}
+  description {{ port.description }}
+{%                if port.mtu is defined %}
+  mtu {{ port.mtu }}
+{%                else %}
+  mtu {{ mtu }}
+{%                endif %}
+{%                if vpc_domain is defined %}
+  port-type fabric
+{%                endif %}
+{%                if port.mac_address is defined %}
+  mac-address {{ port.mac_address }}
+{%                endif %}
+  medium p2p
+  ip unnumbered {{ unnumbered_source }}
+  ip router ospf 1 area 0.0.0.0
+  ip pim sparse-mode
+  ip pim dr-priority {{ pim_dr_priority }}
+{%                if port.shutdown is not defined %}
+  no shutdown
+{%                endif %}
+{%                if 'multisite_bgw' in group_names %}
+  evpn multisite fabric-tracking
+{%                endif %}
+{# 
+  Trunk interface VPC and Single 
+#}
+{%            elif port.type == 'trunk' %}
+{%                if port.lacp is defined %}
+  description LACP_{{ port.description }}
+{%                else %}
+  description {{ port.description }}
+{%                endif %}
+  switchport
+  switchport mode trunk
+{%                if port.native is defined %}
+  switchport trunk native vlan {{ port.native }}
+{%                endif %}
+{%                if port.mtu is defined %}
+  mtu {{ port.mtu }}
+{%                else %}
+  mtu {{ mtu }}
+{%                endif %}
+{%                if port.lacp is defined %}
+  channel-group {{ port.vpc }} mode active
+{%                endif %}
+{%                if port.shutdown is not defined %}
+  no shutdown
+{%                endif %}
+{# 
+  Access interface VPC and Single 
+#}
+{%            elif port.type == 'access' %}
+{%                if port.lacp is defined %}
+  description LACP_{{ port.description }}
+{%                else %}
+  description {{ port.description }}
+{%                endif %}
+  switchport
+  switchport access vlan {{ port.vlan }}
+{%                if port.mtu is defined %}
+  mtu {{ port.mtu }}
+{%                else %}
+  mtu {{ mtu }}
+{%                endif %}
+{%                if port.lacp is defined %}
+  channel-group {{ port.vpc }} mode active
+{%                endif %}
+{%                if port.shutdown is not defined %}
+  no shutdown
+{%                endif %}
+{%            endif %}
+{%        endif %}
+{%    endif %}
+{% endfor %}
+{% if virtual is defined %}
+
+interface mgmt0
+  vrf member management
+  ip address {{ mgmt_ip }}
+{% endif %}
+{% for port in sorted_interfaces %}
+{# 
+  Management Interface 
+#}
+{%    if port.type is defined and port.type == 'mgmt' %}
+
+interface {{ port.interface }}
+  description {{ port.description }}
+  vrf member management
+  ip address {{ port.ip }}
+{%    endif %}
+{% endfor %}
+{% for port in sorted_interfaces %}
+{# 
+  Fabric Loopback 
+#}
+{%    if port.type is defined and port.type == 'fabric_loopback' %}
+
+interface {{ port.interface }}
+  description {{ port.description }}
+  ip address {{ port.ip }}
+{%    if vpc_domain is defined and port.interface == 'loopback1' %}
+  ip address {{ vpc_pip }} secondary
+{%    endif %}
+{%    if 'Spine' in group_names and port.interface == 'loopback3' %}
+  ip address {{ rp_anycast }}/32 secondary
+{%    endif %}
+  ip router ospf 1 area 0.0.0.0
+  ip pim sparse-mode
+  ip pim dr-priority {{ pim_dr_priority }}
+{%    endif %}
+{% endfor %}
+icam monitor scale
+
+line console
+line vty
+service exclude-bootconfig
+{#
+    OSPF config
+#}
+router ospf 1
+  bfd
+  log-adjacency-changes
+  auto-cost reference-bandwidth {{ ospf.reference_bandwidth }}
+{#
+    BGP config
+#}
+router bgp {{ local_asn }}
+  router-id {{ bgp_routerid }}
+  log-neighbor-changes
+  address-family l2vpn evpn
+    maximum-paths ibgp 2
+{% if vpc_domain is defined %}
+    advertise-pip
+{% endif %}
+    additional-paths receive
+{% for neighbor_name, neighbor in bgp_neighbors.items() %}
+  neighbor {{ neighbor.ip }}
+    bfd
+    remote-as {{ neighbor.asn }}
+    description {{ neighbor_name | upper }}
+    update-source {{ bgp_update_source }}
+{%    if neighbor.type is defined and neighbor.type == 'fabric-external' %}
+    ebgp-multihop 2
+    peer-type fabric-external
+{%    endif %}
+{%    if neighbor.type is defined and neighbor.type == 'fabric-external' %}
+    address-family ipv4 unicast
+      send-community
+      send-community extended
+{%    endif %}
+    address-family l2vpn evpn
+      send-community
+      send-community extended
+{%    if neighbor.rr_client is defined %}
+      route-reflector-client
+{%    endif %}
+{%    if neighbor.type is defined and neighbor.type == 'fabric-external' %}
+      rewrite-evpn-rt-asn
+{%    endif %}
+{% endfor %}
+{#
+    Leaf VRF config - Used to advertise the /24 for each subnet
+#}
+{% if 'Leaf' in group_names %}
+{%    for vrf in sorted_combined_vrf %}
+  vrf {{ vrf.name }}
+    address-family ipv4 unicast
+      redistribute direct route-map DIRECT->BGP
+{%    endfor %}
+{% endif %}
+{#
+    Multisite VRF config
+#}
+{% if vrf_subinterfaces is defined and vrf_subinterfaces and 'multisite_bgw' in group_names %}
+{%    for vrf_name, vrf in vrf_subinterfaces.items() | sort %}
+  vrf {{ vrf_name }}
+    neighbor {{ vrf.net | ansible.utils.ipaddr('last_usable') }}
+      bfd
+      remote-as {{ vrf_lite_asn }}
+      description {{ vrf_name }}_EXTERNAL
+{%    set local_vrf = sorted_combined_vrf| selectattr("name", "equalto", vrf_name) | first %}
+      update-source Vlan{{ local_vrf.vrf_lite_vlan }}
+      address-family ipv4 unicast
+{%    endfor %}
+{% endif %}
+{#
+    EVPN AF Family
+    Uses earlier set variable
+#}
+{% if 'vn-segment-vlan-based' in features %}
+evpn
+{%    for l2 in sorted_vlans_by_vni %}
+{%        if l2.l3vni is not defined %}
+  vni {{ l2.vni }} l2
+    rd auto
+    route-target import auto
+    route-target export auto
+{%        endif %}
+{%    endfor %}
+{% endif %}
+{% if eem is defined %}
+{{ eem }}
+{% endif %}
+{% if sla is defined %}
+{%    for probe in sla %}
+ip sla {{ loop.index }}
+  {{ probe.type }} {{ probe.dst }} source-ip {{ probe.src }}
+    frequency {{ probe.frequency }}
+ip sla schedule {{ loop.index }} life forever start-time now
+{%    endfor %}
+{% endif %}

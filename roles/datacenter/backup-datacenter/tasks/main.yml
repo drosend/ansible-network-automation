@@ -1,0 +1,33 @@
+---
+# tasks file for backup-datacenter
+
+- ansible.builtin.debug:
+    msg: "Ensure localhost is included in the limit, otherwise the time variable will not be set and the play will error out"
+  tags:
+    - save
+    - backup
+
+- name: Backup Current Running Config
+  cisco.nxos.nxos_config:
+    backup: true
+    backup_options:
+      filename: "BACKUP_{{ hostvars.localhost.ansible_date_time.date }}.cfg"
+      dir_path: inventory/prod/datacenter/host_vars/{{ inventory_hostname }}/config/
+  when: 
+    - not ansible_check_mode
+  tags:
+    - save
+    - backup
+
+- name: Backup Current Running Config
+  cisco.nxos.nxos_config:
+    backup: true
+    backup_options:
+      filename: "BACKUP_{{ hostvars.localhost.ansible_date_time.date }}.cfg"
+      dir_path: inventory/containerlab/host_vars/{{ inventory_hostname }}/config/
+  when: 
+    - not ansible_check_mode
+    - "'TESTING' in inventory_hostname"
+  tags:
+    - save
+    - backup

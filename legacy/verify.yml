@@ -1,0 +1,12 @@
+---
+
+- hosts: NXOS
+  gather_facts: false
+
+  tasks:
+
+    - name: Verify EVPN Status
+      ansible.builtin.include_role:
+        name: datacenter/verify-EVPN
+      tags:
+        - interfaces

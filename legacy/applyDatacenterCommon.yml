@@ -1,0 +1,51 @@
+---
+
+# Setup date fact for use in timestamp later
+- hosts: localhost
+  gather_facts: yes
+
+  tasks:
+
+  - ansible.builtin.debug:
+      msg: "Setting date variable to {{ hostvars.localhost.ansible_date_time.date }}"
+
+- hosts: NXOS
+  gather_facts: yes
+
+  vars_prompt:
+  # This is a comment which gets added to the description of the checkpoint on the device, think of it like the juniper commit confirm message
+  - name: checkpoint_msg
+    prompt: Enter comment for device checkpoint
+    private: false
+    tags:
+      - backup
+    when:
+      - not ansible_check_mode
+
+  tasks:
+
+  - name: Backup NXOS
+    include_role: 
+      name: datacenter/backup-datacenter
+    when:
+      - "'NXOS' in group_names"  
+    tags:
+      - backup
+
+  - include_role:
+      name: datacenter/apply-datacenter-common-config
+    tags:
+      - system
+      - snmp
+      - banner
+      - aaa
+      - user
+      - ntp
+      - syslog
+
+
+# Writes config if the save tag is appled
+  - include_role:
+      name: datacenter/save
+    tags:
+      - [ never, save ]

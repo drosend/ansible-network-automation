@@ -1,0 +1,22 @@
+---
+
+ansible_connection: network_cli
+ansible_network_os: nxos
+
+ospf:
+  reference_bandwidth: "100000 Mbps"
+
+external_mcast: 239.0.0.50
+
+# This is defined here so it can be overriden in specific interface config under host_vars
+mtu: 9216
+
+# Default PIM DR election priority, set to 200 in the spine files so they are elected DR
+pim_dr_priority: "100"
+
+mgmt_int: mgmt0
+mgmt_vrf: management
+
+mgmt_features:
+  - bash-shell
+  - scp-server

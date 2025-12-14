@@ -1,0 +1,35 @@
+---
+
+# Setup date fact for use in timestamp later
+- hosts: localhost
+  gather_facts: yes
+
+- hosts: VPC
+  gather_facts: no
+
+  vars_prompt:
+  # This is a comment which gets added to the description of the checkpoint on the device, think of it like the juniper commit confirm message
+  - name: checkpoint_msg
+    prompt: Enter comment for device checkpoint
+    private: false
+
+  tasks:
+  
+  - name: Backup NXOS
+    include_role: 
+      name: datacenter/backup-datacenter
+    when:
+      - "'NXOS' in group_names"
+
+  - include_role:
+      name: datacenter/apply-server-interfaces
+    tags:
+      - vpc_interface
+      - single_interface
+  
+# Writes config if the save tag is appled
+  - include_role:
+      name: datacenter/save
+    tags:
+      - [ never, save ]
+

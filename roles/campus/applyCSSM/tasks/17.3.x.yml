@@ -1,0 +1,16 @@
+- name: Initial configuration
+  cisco.ios.ios_config:
+    lines:
+      - ip name-server 10.180.15.107
+      - ip name-server vrf "{{ mgmt_vrf }}" 10.180.15.107
+      - ip domain lookup source-interface GigabitEthernet0/0
+      - ip domain name mapcom.local
+      - license smart transport smart
+      - ip http client source-interface GigabitEthernet0/0
+      - license smart url default
+    match: line
+- name: Register device with CSSM
+  cisco.ios.ios_command:
+    commands:
+      - license smart trust idtoken "{{reg_token}}" all force
+      
